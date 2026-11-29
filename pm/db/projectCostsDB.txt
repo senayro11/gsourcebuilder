@@ -1,2 +1,3 @@
 id|project_id|date|category|description|amount|recorded_by
 COST001|PROJ001|2026-08-13|Materials|filament|500|superadmin
+COST002|PROJ001|2026-11-29|Esp32 S3|Main board|1100|red
