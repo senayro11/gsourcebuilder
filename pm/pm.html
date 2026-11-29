@@ -69,7 +69,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ID</th><th>Name</th><th>Client</th><th>Start</th><th>End</th><th>Budget</th><th>Status</th><th>Progress</th><th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Client</th><th>Start</th><th>End</th><th>Budget</th><th>Status</th><th>Progress</th><th>Shared With</th><th>Actions</th></tr></thead>
             <tbody id="proj-tbody"></tbody>
           </table>
         </div>
@@ -202,6 +202,13 @@
       </div>
     </div>
     <div class="form-group"><label>Progress (%)</label><input type="number" id="pf-progress" min="0" max="100" value="0"></div>
+    <div class="form-group">
+      <label>Share this project only with:</label>
+      <div id="pf-assigned-users" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:160px;overflow-y:auto">
+        <div style="color:var(--text3);font-size:12px">Loading users...</div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Leave everyone unchecked to keep this visible to Admins only. A non-admin user you tick here will see ONLY the projects shared with them -- not the rest. Admins/SuperAdmin always see every project.</div>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('proj-modal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveProject()">Save</button>
@@ -307,7 +314,40 @@ UI.buildSidebar(user, 'pm', TABS);
 Auth.applyUIPermissions(user, 'pm');
 UserMgmt.init(user, 'pm');
 
-let allProjects=[], projectTasks=[], allPhases=[], projectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
+let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
+let pmAssignableUsers = null; // lazy-loaded list of non-admin accounts that can see PM
+
+// Admins/SuperAdmin always see every project. Anyone else only sees a
+// project once an admin ticks them under "Share this project only with".
+function isPmAdmin() { return user.role === 'admin' || user.role === 'superadmin'; }
+function projectAssignedUsers(p) { return String(p.assigned_users || '').split(',').map(s => s.trim()).filter(Boolean); }
+function computeVisibleProjects() {
+  return isPmAdmin() ? allProjects : allProjects.filter(p => projectAssignedUsers(p).includes(user.username));
+}
+
+// Accounts that can be picked in a project's "Share this project only
+// with" list -- anyone with PM access who isn't already an admin (an
+// admin already sees everything, so listing them would do nothing).
+async function loadPmAssignableUsers() {
+  if (pmAssignableUsers) return pmAssignableUsers;
+  try {
+    const all = await DB.withPath('db', () => DB.read('accountsDB', true));
+    pmAssignableUsers = all.filter(u =>
+      Auth.hasAssignedSystem(u, 'pm') && u.role !== 'admin' && u.role !== 'superadmin');
+  } catch (e) { pmAssignableUsers = []; }
+  return pmAssignableUsers;
+}
+
+async function renderAssignedUsersCheckboxes(checkedUsernames) {
+  const box = document.getElementById('pf-assigned-users');
+  const users = await loadPmAssignableUsers();
+  if (!users.length) { box.innerHTML = '<div style="color:var(--text3);font-size:12px">No non-admin PM users yet -- add one from User Management first.</div>'; return; }
+  box.innerHTML = users.map(u => `
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+      <input type="checkbox" class="pf-assigned-check" value="${u.username}" ${checkedUsernames.includes(u.username) ? 'checked' : ''}>
+      ${u.full_name} <span style="color:var(--text3)">(${u.username} — ${u.role})</span>
+    </label>`).join('');
+}
 
 function projStatusBadge(s) {
   const map = { planning:'badge-info', ongoing:'badge-warning', onhold:'badge-gray', completed:'badge-success', cancelled:'badge-danger' };
@@ -320,19 +360,21 @@ async function loadAll() {
   try {
     allProjects = await DB.read('projectsDB', true);
     allProjects.sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
+    visibleProjects = computeVisibleProjects();
+    if (isPmAdmin()) await loadPmAssignableUsers();
     renderStats();
-    renderProjects(allProjects, 1);
+    renderProjects(visibleProjects, 1);
     populateProjectSelects();
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
   UI.loading(false);
 }
 
 function renderStats() {
-  const ongoing = allProjects.filter(p=>p.status==='ongoing');
-  const completed = allProjects.filter(p=>p.status==='completed');
-  const totalBudget = allProjects.reduce((s,p)=>s+parseFloat(p.budget||0),0);
+  const ongoing = visibleProjects.filter(p=>p.status==='ongoing');
+  const completed = visibleProjects.filter(p=>p.status==='completed');
+  const totalBudget = visibleProjects.reduce((s,p)=>s+parseFloat(p.budget||0),0);
   document.getElementById('pm-stats').innerHTML = `
-    <div class="stat-card blue"><div class="stat-label">Total Projects</div><div class="stat-value">${allProjects.length}</div></div>
+    <div class="stat-card blue"><div class="stat-label">Total Projects</div><div class="stat-value">${visibleProjects.length}</div></div>
     <div class="stat-card yellow"><div class="stat-label">Ongoing</div><div class="stat-value">${ongoing.length}</div></div>
     <div class="stat-card green"><div class="stat-label">Completed</div><div class="stat-value">${completed.length}</div></div>
     <div class="stat-card"><div class="stat-label">Total Budget</div><div class="stat-value" style="font-size:20px">${UI.peso(totalBudget)}</div></div>`;
@@ -340,7 +382,7 @@ function renderStats() {
 
 function filterProjects() {
   const q = document.getElementById('proj-search').value.toLowerCase();
-  const filtered = allProjects.filter(p => (p.name||'').toLowerCase().includes(q) || (p.client||'').toLowerCase().includes(q));
+  const filtered = visibleProjects.filter(p => (p.name||'').toLowerCase().includes(q) || (p.client||'').toLowerCase().includes(q));
   renderProjects(filtered, 1);
 }
 
@@ -358,6 +400,7 @@ function renderProjects(rows, page) {
       <div class="progress-bar"><div class="progress-bar-fill" style="width:${p.progress||0}%"></div></div>
       <small style="color:var(--text3)">${p.progress||0}%</small>
     </td>
+    <td>${projectAssignedUsers(p).length ? projectAssignedUsers(p).map(u=>`<span class="badge badge-info" style="margin:1px">${(pmAssignableUsers||[]).find(x=>x.username===u)?.full_name || u}</span>`).join(' ') : '<span class="badge badge-gray">Admins only</span>'}</td>
     <td>
       <button class="btn btn-ghost btn-sm" onclick="editProject('${p.id}')" data-perm="edit" title="Edit">✏️</button>
       <button class="btn btn-danger btn-sm" onclick="deleteProject('${p.id}')" data-perm="delete" title="Delete">🗑</button>
@@ -367,7 +410,7 @@ function renderProjects(rows, page) {
   Auth.applyUIPermissions(user, 'pm');
 }
 
-function openAddProject() {
+async function openAddProject() {
   editProjectId = null;
   ['pf-name','pf-client','pf-desc','pf-budget'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('pf-start').value = '';
@@ -375,9 +418,10 @@ function openAddProject() {
   document.getElementById('pf-status').value = 'planning';
   document.getElementById('pf-progress').value = 0;
   document.getElementById('proj-modal-title').textContent = '+ New Project';
+  await renderAssignedUsersCheckboxes([]);
   UI.openModal('proj-modal');
 }
-function editProject(id) {
+async function editProject(id) {
   const p = allProjects.find(x=>x.id===id); if (!p) return;
   editProjectId = id;
   document.getElementById('pf-name').value = p.name;
@@ -389,6 +433,7 @@ function editProject(id) {
   document.getElementById('pf-status').value = p.status;
   document.getElementById('pf-progress').value = p.progress || 0;
   document.getElementById('proj-modal-title').textContent = '✏️ Edit Project';
+  await renderAssignedUsersCheckboxes(projectAssignedUsers(p));
   UI.openModal('proj-modal');
 }
 async function saveProject() {
@@ -397,13 +442,15 @@ async function saveProject() {
   const start = document.getElementById('pf-start').value;
   const end = document.getElementById('pf-end').value;
   if (!name || !client || !start || !end) { UI.toast('Fill in the required fields','warning'); return; }
+  const assignedUsers = Array.from(document.querySelectorAll('.pf-assigned-check:checked')).map(el => el.value).join(',');
   const data = {
     name, client,
     description: document.getElementById('pf-desc').value.trim(),
     start_date: start, end_date: end,
     budget: document.getElementById('pf-budget').value || '0',
     status: document.getElementById('pf-status').value,
-    progress: document.getElementById('pf-progress').value || '0'
+    progress: document.getElementById('pf-progress').value || '0',
+    assigned_users: assignedUsers
   };
   UI.loading(true,'Saving...');
   try {
@@ -430,17 +477,19 @@ function deleteProject(id) {
 }
 
 function populateProjectSelects() {
-  const opts = allProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
+  const opts = visibleProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
   const g = document.getElementById('gantt-project'), c = document.getElementById('cost-project');
   const tf = document.getElementById('tf-project'), tt = document.getElementById('tt-filter-project');
   g.innerHTML = opts || '<option value="">No projects yet</option>';
   c.innerHTML = opts || '<option value="">No projects yet</option>';
   tf.innerHTML = opts || '<option value="">No projects yet</option>';
   tt.innerHTML = '<option value="">All Projects</option>' + opts;
-  if (allProjects.length) {
-    if (!ganttProjectId || !allProjects.find(p=>p.id===ganttProjectId)) ganttProjectId = allProjects[0].id;
-    if (!costProjectId || !allProjects.find(p=>p.id===costProjectId)) costProjectId = allProjects[0].id;
+  if (visibleProjects.length) {
+    if (!ganttProjectId || !visibleProjects.find(p=>p.id===ganttProjectId)) ganttProjectId = visibleProjects[0].id;
+    if (!costProjectId || !visibleProjects.find(p=>p.id===costProjectId)) costProjectId = visibleProjects[0].id;
     g.value = ganttProjectId; c.value = costProjectId;
+  } else {
+    ganttProjectId = null; costProjectId = null;
   }
 }
 
@@ -745,6 +794,7 @@ function renderTaskTracker() {
   const to = document.getElementById('tt-filter-to').value;
   const q = document.getElementById('tt-search').value.toLowerCase();
   let rows = projectTasks;
+  if (!isPmAdmin()) { const visibleIds = visibleProjects.map(p=>p.id); rows = rows.filter(t => visibleIds.includes(t.project_id)); }
   if (projectFilter) rows = rows.filter(t => t.project_id === projectFilter);
   if (statusFilter) rows = rows.filter(t => t.status === statusFilter);
   if (from) rows = rows.filter(t => t.start_date >= from);
@@ -813,9 +863,9 @@ function handlePhaseSelectChange() {
 }
 
 function openAddTask(presetProjectId) {
-  if (!allProjects.length) { UI.toast('Create a project first','warning'); return; }
+  if (!visibleProjects.length) { UI.toast('Create a project first','warning'); return; }
   editTaskId = null;
-  const projectId = presetProjectId || ganttProjectId || allProjects[0].id;
+  const projectId = presetProjectId || ganttProjectId || visibleProjects[0].id;
   document.getElementById('tf-project').value = projectId;
   populatePhaseSelect(projectId, '');
   document.getElementById('tf-name').value = '';
