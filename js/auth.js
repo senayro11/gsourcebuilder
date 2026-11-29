@@ -63,12 +63,27 @@ const Auth = (() => {
     return user;
   }
 
+  // assigned_system holds either a single system key, 'all' (superadmin/
+  // multi-system), or a comma-separated list of system keys for an account
+  // linked to more than one system (e.g. "attendance,preventive").
+  function parseAssignedSystems(assignedSystemStr) {
+    return String(assignedSystemStr || '').split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  // Literal membership check -- does NOT treat role==='superadmin' or
+  // assigned_system==='all' as "everything". Use this (not canAccessSystem)
+  // when you need to know which systems an account was actually assigned to.
+  function hasAssignedSystem(user, system) {
+    return parseAssignedSystems(user.assigned_system).includes(system);
+  }
+
   function canAccessSystem(user, system) {
     if (!system) return true;
     if (user.role === 'superadmin') return true;
     if (system === 'superadmin') return user.role === 'superadmin';
-    if (user.assigned_system === 'all') return true;
-    return user.assigned_system === system;
+    const systems = parseAssignedSystems(user.assigned_system);
+    if (systems.includes('all')) return true;
+    return systems.includes(system);
   }
 
   function hasPermission(user, system, action) {
@@ -79,14 +94,16 @@ const Auth = (() => {
   // What systems appear in nav/dashboard for this user
   function getAccessibleSystems(user) {
     if (user.role === 'superadmin') return Object.keys(SYSTEMS);
-    if (user.assigned_system === 'all') return Object.keys(SYSTEMS);
-    return [user.assigned_system].filter(s => SYSTEMS[s]);
+    const systems = parseAssignedSystems(user.assigned_system);
+    if (systems.includes('all')) return Object.keys(SYSTEMS);
+    return systems.filter(s => SYSTEMS[s]);
   }
 
   // Returns redirect target after login based on role
   function getHomeUrl(user) {
     if (user.role === 'superadmin') return _ROOT + 'dashboard.html';
-    const sys = user.assigned_system;
+    const systems = parseAssignedSystems(user.assigned_system);
+    const sys = systems.includes('all') ? null : systems[0];
     return _ROOT + (SYSTEMS[sys] ? SYSTEMS[sys].file : 'dashboard.html');
   }
 
@@ -108,5 +125,6 @@ const Auth = (() => {
 
   return { login, logout, guard, getSession, setSession, clearSession,
            saveToken, loadToken, canAccessSystem, hasPermission,
-           getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl };
+           getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl,
+           parseAssignedSystems, hasAssignedSystem };
 })();

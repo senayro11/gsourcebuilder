@@ -63,12 +63,13 @@
     inventory:  { admin: ['view','create','edit','delete','reports','settings','adjust','manage_users'], staff: ['view','create','adjust'], ojt: ['view'], guest: ['view'] },
     attendance: { admin: ['view','create','edit','delete','reports','settings','payroll','manage_users','timein'], staff: ['view','timein','own_records'], ojt: ['view','timein','own_records'], guest: [] },
     budget:     { admin: ['view','create','edit','delete','reports','settings','approve','manage_users'], staff: ['view','create'], ojt: ['view'], guest: [] },
-    pm:         { admin: ['view','create','edit','delete','reports','settings','manage_users'], staff: ['view','create','edit'], ojt: ['view'], guest: ['view'] },
-    preventive: { admin: ['view','create','edit','delete','reports','settings','manage_users'], staff: ['view','create','edit'], ojt: ['view'], guest: ['view'] }
+    pm:         { admin: ['view','create','edit','delete','reports','settings','manage_users'], staff: ['view','create','edit'], ojt: ['view'], user: ['view'], guest: ['view'] },
+    preventive: { admin: ['view','create','edit','delete','reports','settings','manage_users'], staff: ['view','create','edit'], ojt: ['view'], user: ['view'], guest: ['view'] }
   };
   function canSeeSystem(user, sysKey) {
     if (user.role === 'superadmin') return true;
-    if (user.assigned_system !== 'all' && user.assigned_system !== sysKey) return false;
+    const assignedSystems = String(user.assigned_system || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (!assignedSystems.includes('all') && !assignedSystems.includes(sysKey)) return false;
     const perms = (AI_PERMISSIONS[sysKey] || {})[user.role] || [];
     return perms.includes('view');
   }
@@ -92,12 +93,13 @@
   // full access too, not get squeezed into the single-department template.
   function roleInstruction(user) {
     if (!AI_CONFIG.roleRules) return '';
-    const fullAccess = user.role === 'superadmin' || user.assigned_system === 'all';
+    const assignedSystems = String(user.assigned_system || '').split(',').map(s => s.trim()).filter(Boolean);
+    const fullAccess = user.role === 'superadmin' || assignedSystems.includes('all');
     const tpl = fullAccess
       ? AI_CONFIG.roleRules.fullAccess
       : (AI_CONFIG.roleRules[user.role] || AI_CONFIG.roleRules.staff);
     if (!tpl) return '';
-    const sysName = AI_SYSTEM_NAMES[user.assigned_system] || user.assigned_system || 'wala';
+    const sysName = assignedSystems.map(s => AI_SYSTEM_NAMES[s] || s).join(' / ') || 'wala';
     return tpl.replace(/\{system\}/g, sysName);
   }
 

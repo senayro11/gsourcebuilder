@@ -38,6 +38,7 @@ const UserMgmt = (() => {
         <option value="admin">Admin</option>
         <option value="staff">Staff</option>
         <option value="ojt">OJT</option>
+        <option value="user" id="um-role-filter-user" style="display:none">User</option>
         <option value="guest">Guest</option>
       </select>
       <button class="btn btn-primary btn-sm" onclick="UserMgmt.openAdd()">+ New User</button>
@@ -71,9 +72,15 @@ const UserMgmt = (() => {
         <option value="admin">Admin</option>
         <option value="staff">Staff</option>
         <option value="ojt">OJT</option>
+        <option value="user" id="umf-role-user" style="display:none">User</option>
         <option value="guest">Guest</option>
       </select>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This user will only be able to access the <strong id="umf-system-name"></strong> system.</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This user will be able to access the <strong id="umf-system-name"></strong> system.</div>
+    </div>
+    <div class="form-group" id="umf-link-group">
+      <label>Also link this account to:</label>
+      <div id="umf-link-systems" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px"></div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ One username/password — ticking another system lets this same account log in there too, with the same role above. No need to make a separate account for it.</div>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -98,14 +105,35 @@ const UserMgmt = (() => {
 </div>`);
   }
 
+  // Preventive Maintenance & Project Management also offer a view-only
+  // "user" role (mirroring HR's own user/admin split) so an account can be
+  // linked into those systems without giving full admin access.
+  function supportsUserRole() { return currentSystem === 'pm' || currentSystem === 'preventive'; }
+
+  function renderLinkCheckboxes(checkedSystems) {
+    const box = document.getElementById('umf-link-systems');
+    if (!box) return;
+    const others = Object.keys(SYSTEMS).filter(s => s !== currentSystem);
+    box.innerHTML = others.map(s => `
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" class="umf-link-check" value="${s}" ${checkedSystems && checkedSystems.includes(s) ? 'checked' : ''}>
+        ${SYSTEMS[s].icon} ${SYSTEMS[s].name}
+      </label>`).join('');
+  }
+
   async function open() {
     if (!currentUser || !currentSystem) return;
     document.getElementById('um-system-label').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
     document.getElementById('umf-system-name').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
+    const showUser = supportsUserRole();
+    const filterUserOpt = document.getElementById('um-role-filter-user');
+    const formUserOpt   = document.getElementById('umf-role-user');
+    if (filterUserOpt) filterUserOpt.style.display = showUser ? '' : 'none';
+    if (formUserOpt)   formUserOpt.style.display   = showUser ? '' : 'none';
     UI.loading(true, 'Loading users...');
     try {
       allUsers = (await DB.withPath('db', () => DB.read('accountsDB', true)))
-        .filter(u => u.assigned_system === currentSystem);
+        .filter(u => Auth.hasAssignedSystem(u, currentSystem));
       renderStats();
       filter();
       UI.openModal('um-backdrop');
@@ -114,9 +142,10 @@ const UserMgmt = (() => {
   }
 
   function renderStats() {
-    const roles = ['admin','staff','ojt','guest'];
-    const colors = ['badge-info','badge-success','badge-warning','badge-gray'];
-    document.getElementById('um-stats').innerHTML = roles.map((r,i) => {
+    const roles = supportsUserRole() ? ['admin','staff','ojt','user','guest'] : ['admin','staff','ojt','guest'];
+    const statsEl = document.getElementById('um-stats');
+    statsEl.style.gridTemplateColumns = `repeat(${roles.length},1fr)`;
+    statsEl.innerHTML = roles.map((r) => {
       const c = allUsers.filter(u=>u.role===r&&u.status==='active').length;
       return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px">${r}</div><div style="font-size:22px;font-weight:700;color:var(--white)">${c}</div></div>`;
     }).join('');
@@ -156,6 +185,7 @@ const UserMgmt = (() => {
     document.getElementById('umf-pw-label').textContent='Password *';
     document.getElementById('umf-pw-note').style.display='none';
     const uEl=document.getElementById('umf-username');if(uEl)uEl.disabled=false;
+    renderLinkCheckboxes();
     UI.openModal('um-form-backdrop');
   }
 
@@ -173,6 +203,8 @@ const UserMgmt = (() => {
     document.getElementById('um-form-title').textContent='✏️ Edit User';
     document.getElementById('umf-pw-label').textContent='Password (optional)';
     document.getElementById('umf-pw-note').style.display='';
+    const linked = Auth.parseAssignedSystems(u.assigned_system).filter(s => s !== currentSystem && s !== 'all');
+    renderLinkCheckboxes(linked);
     UI.openModal('um-form-backdrop');
   }
 
@@ -184,6 +216,8 @@ const UserMgmt = (() => {
     const pw        = document.getElementById('umf-password').value;
     const pw2       = document.getElementById('umf-password2').value;
     const status    = document.getElementById('umf-status').value;
+    const linkedSystems = Array.from(document.querySelectorAll('#umf-link-systems .umf-link-check:checked')).map(el => el.value);
+    const assignedSystem = [currentSystem, ...linkedSystems].join(',');
 
     if (!username||!fullName) { UI.toast('Fill in the required fields','warning'); return; }
     if (!editUsername && !pw) { UI.toast('A password is required for a new user','warning'); return; }
@@ -197,7 +231,7 @@ const UserMgmt = (() => {
       const allAcc = await DB.withPath('db', () => DB.read('accountsDB', true));
 
       if (editUsername) {
-        const updates = { full_name:fullName, email, role, status };
+        const updates = { full_name:fullName, email, role, status, assigned_system: assignedSystem };
         if (hashed) updates.password_hash = hashed;
         await DB.withPath('db', () => DB.update('accountsDB', r=>r.username===editUsername, updates));
         UI.toast('User updated ✅','success');
@@ -208,14 +242,14 @@ const UserMgmt = (() => {
         }
         await DB.withPath('db', () => DB.insert('accountsDB', {
           username, password_hash:hashed, role,
-          assigned_system: currentSystem,
+          assigned_system: assignedSystem,
           full_name:fullName, email, status,
           created_at: new Date().toISOString().split('T')[0]
         }));
         UI.toast('User added ✅','success');
       }
       UI.closeModal('um-form-backdrop');
-      allUsers = (await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>u.assigned_system===currentSystem);
+      allUsers = (await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>Auth.hasAssignedSystem(u, currentSystem));
       renderStats(); filter();
     } catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
@@ -229,7 +263,7 @@ const UserMgmt = (() => {
       try {
         await DB.withPath('db', () => DB.update('accountsDB',r=>r.username===username,{status:newStatus}));
         UI.toast(`Account ${newStatus} ✅`,'success');
-        allUsers=(await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>u.assigned_system===currentSystem);
+        allUsers=(await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>Auth.hasAssignedSystem(u, currentSystem));
         renderStats(); filter();
       } catch(e){UI.toast('Error: '+e.message,'error');}
       UI.loading(false);
@@ -237,12 +271,24 @@ const UserMgmt = (() => {
   }
 
   async function deleteUser(username) {
-    UI.confirm(`DELETE the account of ${username}? This cannot be undone.`, async()=>{
+    const u = allUsers.find(x=>x.username===username); if(!u) return;
+    const systems = Auth.parseAssignedSystems(u.assigned_system);
+    const multi = systems.length > 1 && !systems.includes('all');
+    const msg = multi
+      ? `Remove ${u.full_name}'s access to ${SYSTEMS[currentSystem]?.name || currentSystem} only? They will keep their same login and access to their other linked system(s).`
+      : `DELETE the account of ${username}? This cannot be undone.`;
+    UI.confirm(msg, async()=>{
       UI.loading(true);
       try {
-        await DB.withPath('db', () => DB.remove('accountsDB',r=>r.username===username&&r.assigned_system===currentSystem));
-        UI.toast('User deleted','success');
-        allUsers=(await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>u.assigned_system===currentSystem);
+        if (multi) {
+          const remaining = systems.filter(s => s !== currentSystem).join(',');
+          await DB.withPath('db', () => DB.update('accountsDB',r=>r.username===username,{assigned_system:remaining}));
+          UI.toast('Access removed ✅','success');
+        } else {
+          await DB.withPath('db', () => DB.remove('accountsDB',r=>r.username===username));
+          UI.toast('User deleted','success');
+        }
+        allUsers=(await DB.withPath('db', () => DB.read('accountsDB',true))).filter(u=>Auth.hasAssignedSystem(u, currentSystem));
         renderStats(); filter();
       } catch(e){UI.toast('Error: '+e.message,'error');}
       UI.loading(false);

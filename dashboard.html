@@ -168,9 +168,11 @@
   Auth.loadToken();
   const _session = Auth.guard(null);
   if (!_session) throw new Error('Not logged in');
-  // Non-superadmin users should go directly to their system
+  // A non-superadmin user linked to exactly one system should go
+  // straight there; one linked to several stays here to pick.
   if (_session.role !== 'superadmin') {
-    const sys = SYSTEMS[_session.assigned_system];
+    const _systems = Auth.getAccessibleSystems(_session);
+    const sys = _systems.length === 1 ? SYSTEMS[_systems[0]] : null;
     if (sys) { window.location.href = sys.file; throw 0; }
   }
 
@@ -202,7 +204,7 @@
   document.getElementById('greet-name').textContent = _session.full_name.split(' ')[0];
   document.getElementById('avatar-big').textContent = _session.full_name.charAt(0);
   document.getElementById('greet-role').textContent =
-    `${_session.role.toUpperCase()} — ${_session.assigned_system === 'all' ? 'All Systems' : SYSTEMS[_session.assigned_system]?.name || _session.assigned_system}`;
+    `${_session.role.toUpperCase()} — ${Auth.parseAssignedSystems(_session.assigned_system).includes('all') ? 'All Systems' : Auth.parseAssignedSystems(_session.assigned_system).map(s => SYSTEMS[s]?.name || s).join(', ')}`;
 
   // Clock
   function updateClock() {

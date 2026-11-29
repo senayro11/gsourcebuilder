@@ -67,6 +67,7 @@ const PERMISSIONS = {
     admin:  ['view','create','edit','delete','reports','settings','manage_users'],
     staff:  ['view','create','edit'],
     ojt:    ['view'],
+    user:   ['view'],
     guest:  ['view']
   }
 };

@@ -366,12 +366,21 @@ const Auth = (() => {
     return user;
   }
 
+  function parseAssignedSystems(assignedSystemStr) {
+    return String(assignedSystemStr || '').split(',').map(s => s.trim()).filter(Boolean);
+  }
+
+  function hasAssignedSystem(user, system) {
+    return parseAssignedSystems(user.assigned_system).includes(system);
+  }
+
   function canAccessSystem(user, system) {
     if (!system) return true;
     if (user.role === 'superadmin') return true;
     if (system === 'superadmin') return user.role === 'superadmin';
-    if (user.assigned_system === 'all') return true;
-    return user.assigned_system === system;
+    const systems = parseAssignedSystems(user.assigned_system);
+    if (systems.includes('all')) return true;
+    return systems.includes(system);
   }
 
   function hasPermission(user, system, action) {
@@ -381,13 +390,15 @@ const Auth = (() => {
 
   function getAccessibleSystems(user) {
     if (user.role === 'superadmin') return Object.keys(SYSTEMS);
-    if (user.assigned_system === 'all') return Object.keys(SYSTEMS);
-    return [user.assigned_system].filter(s => SYSTEMS[s]);
+    const systems = parseAssignedSystems(user.assigned_system);
+    if (systems.includes('all')) return Object.keys(SYSTEMS);
+    return systems.filter(s => SYSTEMS[s]);
   }
 
   function getHomeUrl(user) {
     if (user.role === 'superadmin') return '../dashboard.html';
-    const sys = user.assigned_system;
+    const systems = parseAssignedSystems(user.assigned_system);
+    const sys = systems.includes('all') ? null : systems[0];
     return '../' + (SYSTEMS[sys] ? SYSTEMS[sys].file : 'dashboard.html');
   }
 
@@ -406,7 +417,8 @@ const Auth = (() => {
   // session that login already created.
   return { logout, guard, getSession, setSession, clearSession,
            saveToken, loadToken, canAccessSystem, hasPermission,
-           getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl };
+           getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl,
+           parseAssignedSystems, hasAssignedSystem };
 })();
 
 // ============================================================
