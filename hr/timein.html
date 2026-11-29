@@ -217,7 +217,8 @@ async function verifyEmployee() {
     // same one used to log into the app itself, and managed in User
     // Management) -- not a separate kiosk-only credential to remember.
     const hashed = await hashPw(pass);
-    const acct = accounts.find(a => a.employee_id === emp.id && a.password_hash === hashed && a.status === 'active' && (a.assigned_system === 'attendance' || a.assigned_system === 'all'));
+    const acctSystems = s => String(s || '').split(',').map(x => x.trim());
+    const acct = accounts.find(a => a.employee_id === emp.id && a.password_hash === hashed && a.status === 'active' && (acctSystems(a.assigned_system).includes('attendance') || acctSystems(a.assigned_system).includes('all')));
     if (!acct) { Toast.show('Incorrect password','error'); Loading.hide(); return; }
 
     verifiedEmp = emp;

@@ -122,11 +122,11 @@
         </div>
         <div class="nav-sub" id="nav-switch-system-sub" style="display:none">
           <a class="nav-sub-item" href="../dashboard.html">📊 Dashboard</a>
-          <a class="nav-sub-item" href="../pos/pos.html">🛒 Point of Sale</a>
-          <a class="nav-sub-item" href="../inventory/inventory.html">📦 Inventory</a>
-          <a class="nav-sub-item" href="../budget/budget.html">💰 Budget &amp; Finance</a>
-          <a class="nav-sub-item" href="../pm/pm.html">📁 Project Management</a>
-          <a class="nav-sub-item" href="../preventive/preventive.html">🧯 Preventive Maintenance</a>
+          <a class="nav-sub-item" data-sys="pos" href="../pos/pos.html">🛒 Point of Sale</a>
+          <a class="nav-sub-item" data-sys="inventory" href="../inventory/inventory.html">📦 Inventory</a>
+          <a class="nav-sub-item" data-sys="budget" href="../budget/budget.html">💰 Budget &amp; Finance</a>
+          <a class="nav-sub-item" data-sys="pm" href="../pm/pm.html">📁 Project Management</a>
+          <a class="nav-sub-item" data-sys="preventive" href="../preventive/preventive.html">🧯 Preventive Maintenance</a>
           <a class="nav-sub-item" href="../superadmin.html">⚙️ SuperAdmin Panel</a>
         </div>
         <!-- Company-wide Settings (logo/mission/vision) -- superadmin
@@ -1410,6 +1410,17 @@
           <select id="uf-emp-link"><option value="">None</option></select>
         </div>
       </div>
+      <div class="form-group">
+        <label>Also link this account to:</label>
+        <div id="uf-link-systems" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-link-check" value="pos"> 🛒 Point of Sale</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-link-check" value="inventory"> 📦 Inventory</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-link-check" value="budget"> 💰 Budget &amp; Finance</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-link-check" value="pm"> 📁 Project Management</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-link-check" value="preventive"> 🧯 Preventive Maintenance</label>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ One username/password — ticking another system lets this same account log in there too, with the same role above. No need to make a separate account for it.</div>
+      </div>
       <div class="form-row">
         <div class="form-group"><label id="uf-pw-label">Password *</label><input type="password" id="uf-password" placeholder="Min 6 characters"></div>
         <div class="form-group"><label>Confirm Password</label><input type="password" id="uf-password2"></div>
@@ -1651,10 +1662,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  // Check if this user has access to HR/attendance system
-  const allowedSystems = ['all', 'attendance'];
+  // Check if this user has access to HR/attendance system. assigned_system
+  // may be a single system key, 'all', or a comma-separated list for an
+  // account linked to more than one system.
+  const sessionSystems = String(session.assigned_system || '').split(',').map(s => s.trim()).filter(Boolean);
   const isAllowed = session.role === 'superadmin' ||
-                    allowedSystems.includes(session.assigned_system);
+                    sessionSystems.includes('all') || sessionSystems.includes('attendance');
   if (!isAllowed) {
     alert('Wala kang access sa HR Management system.');
     window.location.href = '../index.html';
@@ -1674,9 +1687,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   startClock('topbar-clock');
   loadSidebarLogo();
   await applyAccessRestrictions(session);
-  if (session.role === 'superadmin') {
+  const isSuperAdmin = session.role === 'superadmin';
+  const showSwitcher = isSuperAdmin || sessionSystems.length > 1;
+  if (showSwitcher) {
     document.getElementById('nav-switch-system').style.display = '';
     document.getElementById('nav-switch-system-sub').style.display = '';
+    document.querySelectorAll('#nav-switch-system-sub .nav-sub-item[data-sys]').forEach(el => {
+      el.style.display = (isSuperAdmin || sessionSystems.includes(el.dataset.sys)) ? '' : 'none';
+    });
+  }
+  if (isSuperAdmin) {
     document.getElementById('nav-settings').style.display = '';
   }
   // Stay on whatever page the user was on before a refresh, instead of
@@ -3979,7 +3999,7 @@ async function loadUsers() {
   Loading.show();
   try {
     const all = await rootDB(() => HRDB.read('accountsDB', true));
-    allUsers = all.filter(u => u.assigned_system === 'attendance');
+    allUsers = all.filter(u => String(u.assigned_system || '').split(',').map(s => s.trim()).includes('attendance'));
     allEmployees=await HRDB.read('employeesDB');
     renderUserStats();
     filterUsers();
@@ -3990,8 +4010,8 @@ function renderUserStats(){const roles=['admin','user','staff','ojt','guest'];do
 function filterUsers(){const q=(document.getElementById('user-search')?.value||'').toLowerCase();const role=document.getElementById('user-role-filter')?.value||'';let rows=allUsers;if(q)rows=rows.filter(u=>u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));if(role)rows=rows.filter(u=>u.role===role);renderUserTable(rows,1);}
 function renderUserTable(rows,page){const paged=paginate(rows,page,getPerPage('user-pagination',10));document.getElementById('user-tbody').innerHTML=paged.rows.map(u=>{const emp=allEmployees.find(e=>e.id===u.employee_id);return`<tr><td class="mono">${u.username}</td><td>${u.full_name}</td><td>${Fmt.roleBadge(u.role)}</td><td>${emp?emp.name+'<br><small class="text-muted">'+emp.employee_id+'</small>':'<span style="color:var(--text3)">—</span>'}</td><td>${Fmt.statusBadge(u.status)}</td><td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-xs" onclick="editUser('${u.username}')">✏️</button><button class="btn btn-${u.status==='active'?'warning':'success'} btn-xs" onclick="toggleUser('${u.username}')">${u.status==='active'?'🔒':'🔓'}</button><button class="btn btn-danger btn-xs" onclick="deleteUser('${u.username}')">🗑</button></div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">No users</td></tr>';renderPager('user-pagination',paged,p=>renderUserTable(rows,p));}
 
-async function openAddUser(){editUserId=null;['uf-username','uf-fullname','uf-email','uf-password','uf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('uf-role').value='staff';document.getElementById('uf-status').value='active';document.getElementById('uf-username').disabled=false;document.getElementById('uf-pw-label').textContent='Password *';document.getElementById('uf-pw-note').style.display='none';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}">${e.name} (${e.employee_id})</option>`).join('');document.getElementById('user-modal-title').textContent='+ Add User';Modal.open('user-modal');}
-function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=true;document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=u.role;document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
+async function openAddUser(){editUserId=null;['uf-username','uf-fullname','uf-email','uf-password','uf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('uf-role').value='staff';document.getElementById('uf-status').value='active';document.getElementById('uf-username').disabled=false;document.getElementById('uf-pw-label').textContent='Password *';document.getElementById('uf-pw-note').style.display='none';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}">${e.name} (${e.employee_id})</option>`).join('');document.querySelectorAll('#uf-link-systems .uf-link-check').forEach(el=>el.checked=false);document.getElementById('user-modal-title').textContent='+ Add User';Modal.open('user-modal');}
+function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=true;document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=u.role;document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');const linkedSystems=String(u.assigned_system||'').split(',').map(s=>s.trim()).filter(s=>s&&s!=='attendance'&&s!=='all');document.querySelectorAll('#uf-link-systems .uf-link-check').forEach(el=>el.checked=linkedSystems.includes(el.value));document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
 async function saveUser(){
   const username=document.getElementById('uf-username').value.trim().toLowerCase(),fullName=document.getElementById('uf-fullname').value.trim(),role=document.getElementById('uf-role').value,pw=document.getElementById('uf-password').value,pw2=document.getElementById('uf-password2').value,status=document.getElementById('uf-status').value;
   if(!username||!fullName){Toast.show('Fill required fields','warning');return;}
@@ -4003,16 +4023,18 @@ async function saveUser(){
     let hashed='';
     if(pw){const data=new TextEncoder().encode(pw);const hash=await crypto.subtle.digest('SHA-256',data);hashed=Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');}
     const empId=document.getElementById('uf-emp-link').value;
+    const linkedSystems=Array.from(document.querySelectorAll('#uf-link-systems .uf-link-check:checked')).map(el=>el.value);
+    const assignedSystem=['attendance',...linkedSystems].join(',');
     await rootDB(async () => {
       const all=await HRDB.read('accountsDB',true);
       if(editUserId){
-        const updates={full_name:fullName,email:document.getElementById('uf-email').value,role,status,employee_id:empId};
+        const updates={full_name:fullName,email:document.getElementById('uf-email').value,role,status,employee_id:empId,assigned_system:assignedSystem};
         if(hashed)updates.password_hash=hashed;
         await HRDB.update('accountsDB',r=>r.username===editUserId,updates);
         Toast.show('User updated ✅','success');
       }else{
         if(all.find(u=>u.username===username)){Toast.show('Username already exists!','error');throw new Error('__handled__');}
-        await HRDB.insert('accountsDB',{username,password_hash:hashed,role,assigned_system:'attendance',full_name:fullName,email:document.getElementById('uf-email').value,status,created_at:localDateStr(),employee_id:empId});
+        await HRDB.insert('accountsDB',{username,password_hash:hashed,role,assigned_system:assignedSystem,full_name:fullName,email:document.getElementById('uf-email').value,status,created_at:localDateStr(),employee_id:empId});
         Toast.show('User added ✅ — they can now log in from the main login page.','success');
       }
     });
@@ -4021,7 +4043,7 @@ async function saveUser(){
   Loading.hide();
 }
 async function toggleUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;const ns=u.status==='active'?'suspended':'active';Loading.show();try{await rootDB(()=>HRDB.update('accountsDB',r=>r.username===username,{status:ns}));Toast.show(`User ${ns} ✅`,'success');await loadUsers();}catch(e){Toast.show('Error: '+e.message,'error');}Loading.hide();}
-function deleteUser(username){if(username==='hradmin'){Toast.show('Cannot delete admin account','warning');return;}Modal.confirm(`Delete user "${username}"?`,async()=>{Loading.show();try{await rootDB(()=>HRDB.remove('accountsDB',r=>r.username===username));Toast.show('User deleted','success');await loadUsers();}catch(e){Toast.show('Error: '+e.message,'error');}Loading.hide();});}
+function deleteUser(username){if(username==='hradmin'){Toast.show('Cannot delete admin account','warning');return;}const u=allUsers.find(x=>x.username===username);if(!u)return;const systems=String(u.assigned_system||'').split(',').map(s=>s.trim()).filter(Boolean);const multi=systems.length>1&&!systems.includes('all');const msg=multi?`Remove ${u.full_name}'s access to HR Management only? They will keep their same login and access to their other linked system(s).`:`Delete user "${username}"?`;Modal.confirm(msg,async()=>{Loading.show();try{if(multi){const remaining=systems.filter(s=>s!=='attendance').join(',');await rootDB(()=>HRDB.update('accountsDB',r=>r.username===username,{assigned_system:remaining}));Toast.show('Access removed ✅','success');}else{await rootDB(()=>HRDB.remove('accountsDB',r=>r.username===username));Toast.show('User deleted','success');}await loadUsers();}catch(e){Toast.show('Error: '+e.message,'error');}Loading.hide();});}
 
 // ============================================================
 //  13TH MONTH & BONUS

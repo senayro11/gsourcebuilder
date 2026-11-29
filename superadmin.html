@@ -70,6 +70,7 @@
           <option value="admin">Admin</option>
           <option value="staff">Staff</option>
           <option value="ojt">OJT</option>
+          <option value="user">User</option>
           <option value="guest">Guest</option>
         </select>
         <button class="btn btn-primary btn-sm" onclick="openGlobalAdd()">+ New User</button>
@@ -171,19 +172,21 @@
           <option value="admin">Admin</option>
           <option value="staff">Staff</option>
           <option value="ojt">OJT</option>
+          <option value="user">User</option>
           <option value="guest">Guest</option>
         </select>
       </div>
       <div class="form-group" id="gum-sys-wrap">
-        <label>Assigned System *</label>
-        <select id="gum-system">
-          <option value="pos">POS</option>
-          <option value="inventory">Inventory</option>
-          <option value="attendance">Attendance & Payroll</option>
-          <option value="budget">Budget & Finance</option>
-          <option value="pm">Project Management</option>
-          <option value="preventive">Preventive Maintenance</option>
-        </select>
+        <label>Assigned System(s) *</label>
+        <div id="gum-system-checks" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="pos"> POS</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="inventory"> Inventory</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="attendance"> Attendance & Payroll</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="budget"> Budget & Finance</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="pm"> Project Management</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="gum-sys-check" value="preventive"> Preventive Maintenance</label>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Tick more than one to give this single account access to several systems with one login.</div>
       </div>
     </div>
     <div class="form-row">
@@ -376,7 +379,7 @@ function renderStats() {
   const systems=['all','pos','inventory','attendance','budget','pm','preventive'];
   const labels=['SuperAdmin','POS','Inventory','Attendance','Budget','Project Mgmt','Preventive'];
   document.getElementById('sa-stats').innerHTML=systems.map((s,i)=>{
-    const c=allUsers.filter(u=>u.assigned_system===s&&u.status==='active').length;
+    const c=allUsers.filter(u=>u.status==='active'&&(s==='all'?Auth.parseAssignedSystems(u.assigned_system).includes('all'):Auth.hasAssignedSystem(u,s))).length;
     return `<div class="stat-card"><div class="stat-label">${labels[i]}</div><div class="stat-value">${c}</div><div class="stat-sub">active users</div></div>`;
   }).join('');
 }
@@ -387,7 +390,7 @@ function filterAll() {
   const role=document.getElementById('sa-role-filter').value;
   let rows=allUsers;
   if(q) rows=rows.filter(u=>u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));
-  if(sys) rows=rows.filter(u=>u.assigned_system===sys);
+  if(sys) rows=rows.filter(u=>Auth.hasAssignedSystem(u,sys));
   if(role) rows=rows.filter(u=>u.role===role);
   renderTable(rows,1);
 }
@@ -398,7 +401,7 @@ function renderTable(rows,page) {
     <td><strong class="mono">${u.username}</strong></td>
     <td>${u.full_name}</td>
     <td>${UI.roleBadge(u.role)}</td>
-    <td>${u.assigned_system==='all'?'<span class="badge badge-purple">ALL</span>':(SYSTEMS[u.assigned_system]?.name||u.assigned_system)}</td>
+    <td>${Auth.parseAssignedSystems(u.assigned_system).includes('all')?'<span class="badge badge-purple">ALL</span>':Auth.parseAssignedSystems(u.assigned_system).map(s=>SYSTEMS[s]?.name||s).join(', ')}</td>
     <td>${UI.statusBadge(u.status)}</td>
     <td style="font-size:11px;color:var(--text3)">${u.created_at}</td>
     <td style="display:flex;gap:4px">
@@ -412,7 +415,7 @@ function renderTable(rows,page) {
 
 // Per-system table render
 function renderSystemUsers(system, containerId) {
-  const rows=allUsers.filter(u=>u.assigned_system===system);
+  const rows=allUsers.filter(u=>Auth.hasAssignedSystem(u,system));
   const el=document.getElementById(containerId);
   if(!el)return;
   el.innerHTML=`
@@ -462,7 +465,7 @@ function openGlobalAdd(defaultSystem='') {
   document.getElementById('gum-pw-label').textContent='Password *';
   document.getElementById('gum-pw-note').style.display='none';
   document.getElementById('gum-username').disabled=false;
-  if(defaultSystem) document.getElementById('gum-system').value=defaultSystem;
+  document.querySelectorAll('.gum-sys-check').forEach(el=>el.checked=(el.value===defaultSystem));
   toggleGumSystem();
   document.getElementById('gum-title').textContent='+ New User';
   UI.openModal('global-user-modal');
@@ -475,7 +478,8 @@ function openGlobalEdit(username) {
   document.getElementById('gum-fullname').value=u.full_name;
   document.getElementById('gum-email').value=u.email||'';
   document.getElementById('gum-role').value=u.role;
-  document.getElementById('gum-system').value=u.assigned_system==='all'?'pos':u.assigned_system;
+  const assigned=Auth.parseAssignedSystems(u.assigned_system);
+  document.querySelectorAll('.gum-sys-check').forEach(el=>el.checked=assigned.includes(el.value));
   document.getElementById('gum-status').value=u.status;
   document.getElementById('gum-password').value=''; document.getElementById('gum-password2').value='';
   document.getElementById('gum-pw-label').textContent='Password (optional)';
@@ -489,12 +493,14 @@ async function saveGlobalUser() {
   const username=document.getElementById('gum-username').value.trim().toLowerCase();
   const fullName=document.getElementById('gum-fullname').value.trim();
   const role=document.getElementById('gum-role').value;
-  const system=role==='superadmin'?'all':document.getElementById('gum-system').value;
+  const checkedSystems=Array.from(document.querySelectorAll('.gum-sys-check:checked')).map(el=>el.value);
+  const system=role==='superadmin'?'all':checkedSystems.join(',');
   const pw=document.getElementById('gum-password').value;
   const pw2=document.getElementById('gum-password2').value;
   const status=document.getElementById('gum-status').value;
   const email=document.getElementById('gum-email').value;
   if(!username||!fullName){UI.toast('Fill in the required fields','warning');return;}
+  if(role!=='superadmin'&&checkedSystems.length===0){UI.toast('Tick at least one system for this user','warning');return;}
   if(!editUsername&&!pw){UI.toast('A password is required for a new user','warning');return;}
   if(pw&&pw!==pw2){UI.toast('Passwords do not match!','error');return;}
   if(pw&&pw.length<6){UI.toast('Password must be at least 6 characters','warning');return;}

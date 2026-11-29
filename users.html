@@ -98,15 +98,16 @@
         </select>
       </div>
       <div class="form-group" id="system-field">
-        <label>Assigned System *</label>
-        <select id="uf-system">
-          <option value="pos">POS System</option>
-          <option value="inventory">Inventory</option>
-          <option value="attendance">Attendance & Payroll</option>
-          <option value="budget">Budget & Finance</option>
-          <option value="pm">Project Management</option>
-          <option value="preventive">Preventive Maintenance</option>
-        </select>
+        <label>Assigned System(s) *</label>
+        <div id="uf-system-checks" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px">
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="pos"> POS System</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="inventory"> Inventory</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="attendance"> Attendance & Payroll</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="budget"> Budget & Finance</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="pm"> Project Management</label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" class="uf-system-check" value="preventive"> Preventive Maintenance</label>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Tick more than one to give this single account access to several systems with one login.</div>
       </div>
     </div>
     <div class="form-row">
@@ -184,8 +185,8 @@
   }
 
   function renderStats(){
-    const roles=['superadmin','admin','staff','ojt','guest'];
-    const colors=['badge-purple','badge-info','badge-success','badge-warning','badge-gray'];
+    const roles=['superadmin','admin','staff','ojt','user','guest'];
+    const colors=['badge-purple','badge-info','badge-success','badge-warning','badge-gray','badge-gray'];
     document.getElementById('user-stats').innerHTML=roles.map((r,i)=>{
       const count=allUsers.filter(u=>u.role===r).length;
       return `<div class="stat-card"><div class="stat-label">${r.toUpperCase()}</div><div class="stat-value">${count}</div></div>`;
@@ -208,7 +209,7 @@
       <td>${u.full_name}</td>
       <td style="font-size:12px;color:var(--text2)">${u.email||'—'}</td>
       <td>${UI.roleBadge(u.role)}</td>
-      <td>${u.assigned_system==='all'?'<span class="badge badge-purple">ALL SYSTEMS</span>':(SYSTEMS[u.assigned_system]?.name||u.assigned_system)}</td>
+      <td>${Auth.parseAssignedSystems(u.assigned_system).includes('all')?'<span class="badge badge-purple">ALL SYSTEMS</span>':Auth.parseAssignedSystems(u.assigned_system).map(s=>SYSTEMS[s]?.name||s).join(', ')}</td>
       <td>${UI.statusBadge(u.status)}</td>
       <td style="font-size:11px;color:var(--text3)">${u.created_at}</td>
       <td>
@@ -226,8 +227,7 @@
   function toggleSystemField(){
     const role=document.getElementById('uf-role').value;
     const sf=document.getElementById('system-field');
-    if(role==='superadmin'){sf.style.display='none'; document.getElementById('uf-system').value='all';}
-    else{sf.style.display=''; if(document.getElementById('uf-system').value==='all') document.getElementById('uf-system').value='pos';}
+    sf.style.display = (role==='superadmin') ? 'none' : '';
   }
 
   function openAddUser(){
@@ -239,6 +239,7 @@
     document.getElementById('pw-label').textContent='Password *';
     document.getElementById('uf-username').disabled=false;
     document.getElementById('edit-pw-note').style.display='none';
+    document.querySelectorAll('.uf-system-check').forEach(el=>el.checked=false);
     toggleSystemField();
     UI.openModal('user-modal');
   }
@@ -250,7 +251,8 @@
     document.getElementById('uf-fullname').value=u.full_name;
     document.getElementById('uf-email').value=u.email||'';
     document.getElementById('uf-role').value=u.role;
-    document.getElementById('uf-system').value=u.assigned_system;
+    const assigned=Auth.parseAssignedSystems(u.assigned_system);
+    document.querySelectorAll('.uf-system-check').forEach(el=>el.checked=assigned.includes(el.value));
     document.getElementById('uf-password').value=''; document.getElementById('uf-password2').value='';
     document.getElementById('uf-status').value=u.status;
     document.getElementById('user-modal-title').textContent='✏️ Edit User';
@@ -265,11 +267,13 @@
     const fullName=document.getElementById('uf-fullname').value.trim();
     const email   =document.getElementById('uf-email').value.trim();
     const role    =document.getElementById('uf-role').value;
-    const system  =role==='superadmin'?'all':document.getElementById('uf-system').value;
+    const checkedSystems=Array.from(document.querySelectorAll('.uf-system-check:checked')).map(el=>el.value);
+    const system  =role==='superadmin'?'all':checkedSystems.join(',');
     const pw      =document.getElementById('uf-password').value;
     const pw2     =document.getElementById('uf-password2').value;
     const status  =document.getElementById('uf-status').value;
     if(!username||!fullName){UI.toast('Fill in the required fields','warning');return;}
+    if(role!=='superadmin'&&checkedSystems.length===0){UI.toast('Tick at least one system for this user','warning');return;}
     if(!editUserId&&!pw){UI.toast('A password is required for a new user','warning');return;}
     if(pw&&pw!==pw2){UI.toast('Passwords do not match!','error');return;}
     if(pw&&pw.length<6){UI.toast('Password must be at least 6 characters','warning');return;}
@@ -323,7 +327,7 @@
         <div><div style="font-size:18px;font-weight:700;color:var(--white)">${u.full_name}</div><div style="color:var(--text2)">@${u.username}</div></div>
       </div>
       <div style="display:grid;gap:10px">
-        ${[['Email',u.email||'—'],['Role',UI.roleBadge(u.role)],['Assigned System',SYSTEMS[u.assigned_system]?.name||u.assigned_system],['Status',UI.statusBadge(u.status)],['Member Since',u.created_at]].map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2);font-size:13px">${k}</span><span style="font-size:13px">${v}</span></div>`).join('')}
+        ${[['Email',u.email||'—'],['Role',UI.roleBadge(u.role)],['Assigned System(s)',Auth.parseAssignedSystems(u.assigned_system).includes('all')?'ALL SYSTEMS':Auth.parseAssignedSystems(u.assigned_system).map(s=>SYSTEMS[s]?.name||s).join(', ')],['Status',UI.statusBadge(u.status)],['Member Since',u.created_at]].map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><span style="color:var(--text2);font-size:13px">${k}</span><span style="font-size:13px">${v}</span></div>`).join('')}
       </div>`;
     UI.openModal('view-user-modal');
   }
