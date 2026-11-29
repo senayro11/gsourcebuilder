@@ -202,12 +202,12 @@
       </div>
     </div>
     <div class="form-group"><label>Progress (%)</label><input type="number" id="pf-progress" min="0" max="100" value="0"></div>
-    <div class="form-group">
+    <div class="form-group" id="pf-assigned-group" data-role="admin,superadmin">
       <label>Share this project only with:</label>
       <div id="pf-assigned-users" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:160px;overflow-y:auto">
         <div style="color:var(--text3);font-size:12px">Loading users...</div>
       </div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Leave everyone unchecked to keep this visible to Admins only. A non-admin user you tick here will see ONLY the projects shared with them -- not the rest. Admins/SuperAdmin always see every project.</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Leave everyone unchecked to keep this visible to Admins only. A non-admin user you tick here will see ONLY the projects shared with them -- not the rest. Admins/SuperAdmin always see every project. Only Admin/SuperAdmin can change this.</div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('proj-modal')">Cancel</button>
@@ -442,16 +442,23 @@ async function saveProject() {
   const start = document.getElementById('pf-start').value;
   const end = document.getElementById('pf-end').value;
   if (!name || !client || !start || !end) { UI.toast('Fill in the required fields','warning'); return; }
-  const assignedUsers = Array.from(document.querySelectorAll('.pf-assigned-check:checked')).map(el => el.value).join(',');
   const data = {
     name, client,
     description: document.getElementById('pf-desc').value.trim(),
     start_date: start, end_date: end,
     budget: document.getElementById('pf-budget').value || '0',
     status: document.getElementById('pf-status').value,
-    progress: document.getElementById('pf-progress').value || '0',
-    assigned_users: assignedUsers
+    progress: document.getElementById('pf-progress').value || '0'
   };
+  // Only Admin/SuperAdmin can set who a project is shared with -- anyone
+  // else's edit leaves the existing sharing list untouched, and if a
+  // non-admin somehow creates a new project, it's shared with themself
+  // by default so it doesn't vanish from their own view.
+  if (isPmAdmin()) {
+    data.assigned_users = Array.from(document.querySelectorAll('.pf-assigned-check:checked')).map(el => el.value).join(',');
+  } else if (!editProjectId) {
+    data.assigned_users = user.username;
+  }
   UI.loading(true,'Saving...');
   try {
     if (editProjectId) {
