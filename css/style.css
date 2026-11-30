@@ -484,6 +484,21 @@ input::placeholder { color: var(--text3); }
      Logout button off the visible row. */
   .user-chip { padding: 6px; gap: 0; }
   .user-chip .user-info { display: none; }
+  /* The navbar brand text + its appended system-badge (e.g. "Enterprise
+     System" + "SuperAdmin Panel") had no width limit, so on a narrow
+     phone it wrapped onto a second line instead of staying on the
+     navbar's one fixed-height row -- that's what pushed everything
+     below it into an overlapping, "squeezed" mess. Truncate the brand
+     instead of letting it wrap, and drop the redundant badge (the
+     page's own heading already repeats it) and the online/offline
+     pill (not essential at this width) to leave room for what's left. */
+  .navbar { padding: 0 12px; gap: 8px; }
+  .navbar-brand {
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    flex-shrink: 1; min-width: 0;
+  }
+  .navbar-brand .system-badge { display: none; }
+  .sync-pill { display: none; }
 }
 
 /* ---- Scrollbar ---- */
