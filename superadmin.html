@@ -481,7 +481,7 @@ function renderSystemUsers(system, containerId) {
           <tbody>${rows.map(u=>`<tr>
             <td><strong class="mono">${u.username}</strong></td>
             <td>${u.full_name}</td>
-            <td>${UI.roleBadge(u.role)}</td>
+            <td>${UI.roleBadge(Auth.roleForSystem(u,system))}</td>
             <td>${UI.statusBadge(u.status)}</td>
             <td style="display:flex;gap:4px">
               <button class="btn btn-ghost btn-sm" onclick="openGlobalEdit('${u.username}')">✏️</button>

@@ -77,10 +77,10 @@ const UserMgmt = (() => {
       </select>
       <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This user will be able to access the <strong id="umf-system-name"></strong> system.</div>
     </div>
-    <div class="form-group" id="umf-link-group">
-      <label>Also link this account to:</label>
-      <div id="umf-link-systems" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px"></div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ One username/password — ticking another system lets this same account log in there too, with the same role above. No need to make a separate account for it.</div>
+    <div class="form-group" id="umf-request-access-wrap" style="display:none">
+      <label>Access to other systems</label>
+      <button type="button" class="btn btn-ghost btn-sm" onclick="UserMgmt.requestAccessForEditing()">🔗 Request access to another system</button>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ You can only manage this account's access to <strong id="umf-system-name2"></strong>. To let this same account (one login) also work in another system, ask that system's own admin -- this sends them a request.</div>
     </div>
     <div class="form-row">
       <div class="form-group">
@@ -110,21 +110,11 @@ const UserMgmt = (() => {
   // linked into those systems without giving full admin access.
   function supportsUserRole() { return currentSystem === 'pm' || currentSystem === 'preventive'; }
 
-  function renderLinkCheckboxes(checkedSystems) {
-    const box = document.getElementById('umf-link-systems');
-    if (!box) return;
-    const others = Object.keys(SYSTEMS).filter(s => s !== currentSystem);
-    box.innerHTML = others.map(s => `
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-        <input type="checkbox" class="umf-link-check" value="${s}" ${checkedSystems && checkedSystems.includes(s) ? 'checked' : ''}>
-        ${SYSTEMS[s].icon} ${SYSTEMS[s].name}
-      </label>`).join('');
-  }
-
   async function open() {
     if (!currentUser || !currentSystem) return;
     document.getElementById('um-system-label').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
     document.getElementById('umf-system-name').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
+    document.getElementById('umf-system-name2').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
     const showUser = supportsUserRole();
     const filterUserOpt = document.getElementById('um-role-filter-user');
     const formUserOpt   = document.getElementById('umf-role-user');
@@ -184,8 +174,8 @@ const UserMgmt = (() => {
     document.getElementById('um-form-title').textContent='+ New User';
     document.getElementById('umf-pw-label').textContent='Password *';
     document.getElementById('umf-pw-note').style.display='none';
+    document.getElementById('umf-request-access-wrap').style.display='none';
     const uEl=document.getElementById('umf-username');if(uEl)uEl.disabled=false;
-    renderLinkCheckboxes();
     UI.openModal('um-form-backdrop');
   }
 
@@ -203,9 +193,15 @@ const UserMgmt = (() => {
     document.getElementById('um-form-title').textContent='✏️ Edit User';
     document.getElementById('umf-pw-label').textContent='Password (optional)';
     document.getElementById('umf-pw-note').style.display='';
-    const linked = Auth.parseAssignedSystems(u.assigned_system).filter(s => s !== currentSystem && s !== 'all');
-    renderLinkCheckboxes(linked);
+    document.getElementById('umf-request-access-wrap').style.display='';
     UI.openModal('um-form-backdrop');
+  }
+
+  // Opens the shared Access Requests modal's "request access" form for
+  // whichever account is currently being edited here.
+  function requestAccessForEditing() {
+    const u = allUsers.find(x=>x.username===editUsername); if(!u) return;
+    AccessRequests.requestAccess(u.username, u.full_name);
   }
 
   async function save() {
@@ -216,8 +212,6 @@ const UserMgmt = (() => {
     const pw        = document.getElementById('umf-password').value;
     const pw2       = document.getElementById('umf-password2').value;
     const status    = document.getElementById('umf-status').value;
-    const linkedSystems = Array.from(document.querySelectorAll('#umf-link-systems .umf-link-check:checked')).map(el => el.value);
-    const assignedSystem = [currentSystem, ...linkedSystems].join(',');
 
     if (!username||!fullName) { UI.toast('Fill in the required fields','warning'); return; }
     if (!editUsername && !pw) { UI.toast('A password is required for a new user','warning'); return; }
@@ -231,7 +225,15 @@ const UserMgmt = (() => {
       const allAcc = await DB.withPath('db', () => DB.read('accountsDB', true));
 
       if (editUsername) {
-        const updates = { full_name:fullName, email, role, status, assigned_system: assignedSystem };
+        // Editing a role here only ever changes it for THIS system --
+        // it's stored as a system_roles override rather than overwriting
+        // the account's flat role, which might belong to a different
+        // system it was originally created in.
+        const existing = allAcc.find(u => u.username === editUsername);
+        const overrides = Auth.parseSystemRoles(existing?.system_roles);
+        overrides[currentSystem] = role;
+        const systemRolesStr = Object.entries(overrides).map(([s,r]) => `${s}:${r}`).join(',');
+        const updates = { full_name:fullName, email, status, system_roles: systemRolesStr };
         if (hashed) updates.password_hash = hashed;
         await DB.withPath('db', () => DB.update('accountsDB', r=>r.username===editUsername, updates));
         UI.toast('User updated ✅','success');
@@ -242,7 +244,7 @@ const UserMgmt = (() => {
         }
         await DB.withPath('db', () => DB.insert('accountsDB', {
           username, password_hash:hashed, role,
-          assigned_system: assignedSystem,
+          assigned_system: currentSystem,
           full_name:fullName, email, status,
           created_at: new Date().toISOString().split('T')[0]
         }));
@@ -295,7 +297,7 @@ const UserMgmt = (() => {
     });
   }
 
-  return { init, open, filter, openAdd, openEdit, save, toggleStatus, deleteUser };
+  return { init, open, filter, openAdd, openEdit, save, toggleStatus, deleteUser, requestAccessForEditing };
 })();
 
 // Global function for the sidebar link
