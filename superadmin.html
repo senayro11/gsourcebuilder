@@ -46,6 +46,7 @@
       <div class="tab" data-tab="sa-budget">💰 Budget</div>
       <div class="tab" data-tab="sa-pm">📁 Project Mgmt</div>
       <div class="tab" data-tab="sa-preventive">🧯 Preventive</div>
+      <div class="tab" data-tab="sa-access-requests">🔑 Access Requests</div>
       <div class="tab" data-tab="sa-sync">🔄 Sync Center</div>
       <div class="tab" data-tab="sa-settings">⚙️ Settings</div>
     </div>
@@ -94,6 +95,37 @@
     <div class="tab-pane" id="sa-budget"><div id="sys-users-budget"></div></div>
     <div class="tab-pane" id="sa-pm"><div id="sys-users-pm"></div></div>
     <div class="tab-pane" id="sa-preventive"><div id="sys-users-preventive"></div></div>
+
+    <!-- Access Requests: oversight across EVERY system -- a system's own
+         admin normally resolves their own incoming requests from their
+         own sidenav, but SuperAdmin can see and resolve any of them here. -->
+    <div class="tab-pane" id="sa-access-requests">
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <select id="arsa-system-filter" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)" onchange="filterAccessRequestsSA()">
+          <option value="">All Systems</option>
+          <option value="pos">POS</option>
+          <option value="inventory">Inventory</option>
+          <option value="attendance">Attendance</option>
+          <option value="budget">Budget</option>
+          <option value="pm">Project Mgmt</option>
+          <option value="preventive">Preventive</option>
+        </select>
+        <select id="arsa-status-filter" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)" onchange="filterAccessRequestsSA()">
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="denied">Denied</option>
+          <option value="">All</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Account</th><th>Requested By</th><th>Target System</th><th>Note</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="arsa-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
     <!-- Sync Center -->
     <div class="tab-pane" id="sa-sync">
@@ -150,6 +182,26 @@
       </div>
     </div>
   </main>
+</div>
+
+<!-- Approve Access Request Modal (SuperAdmin oversight) -->
+<div class="modal-backdrop" id="arsa-approve-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <span class="modal-title">✅ Approve Access</span>
+      <button class="modal-close" onclick="UI.closeModal('arsa-approve-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px" id="arsa-approve-desc"></p>
+    <div class="form-group">
+      <label>Give this account which role in <span id="arsa-approve-system-name"></span>?</label>
+      <select id="arsa-approve-role"></select>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This role only applies in that system -- it won't change their role anywhere else they're linked.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('arsa-approve-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmApproveSA()">Approve</button>
+    </div>
+  </div>
 </div>
 
 <!-- Global Add/Edit User Modal -->
@@ -448,8 +500,92 @@ document.querySelectorAll('.tab').forEach(t=>{
   t.addEventListener('click',()=>{
     const sys={'sa-pos':'pos','sa-inventory':'inventory','sa-attendance':'attendance','sa-budget':'budget','sa-pm':'pm','sa-preventive':'preventive'}[t.dataset.tab];
     if(sys) renderSystemUsers(sys,`sys-users-${sys}`);
+    if(t.dataset.tab==='sa-access-requests') loadAccessRequestsSA();
   });
 });
+
+// ============================================================
+//  ACCESS REQUESTS — SuperAdmin oversight across every system.
+//  A system's own admin normally resolves their own incoming requests
+//  (see js/accessrequests.js), but SuperAdmin can see and resolve any
+//  of them here too.
+// ============================================================
+let allAccessRequestsSA = [];
+function arsaRolesForSystem(system) {
+  return (system === 'pm' || system === 'preventive')
+    ? ['admin','staff','ojt','user','guest']
+    : ['admin','staff','ojt','guest'];
+}
+function arsaStatusBadge(s){const map={pending:'badge-warning',approved:'badge-success',denied:'badge-danger'};return`<span class="badge ${map[s]||'badge-gray'}">${(s||'').toUpperCase()}</span>`;}
+async function loadAccessRequestsSA(){
+  try{allAccessRequestsSA=await DB.read('accessRequestsDB',true);}
+  catch(e){UI.toast('Error: '+e.message,'error');allAccessRequestsSA=[];}
+  filterAccessRequestsSA();
+}
+function filterAccessRequestsSA(){
+  const sys=document.getElementById('arsa-system-filter').value;
+  const status=document.getElementById('arsa-status-filter').value;
+  let rows=allAccessRequestsSA;
+  if(sys)rows=rows.filter(r=>r.requested_system===sys);
+  if(status)rows=rows.filter(r=>r.status===status);
+  rows=rows.slice().sort((a,b)=>(b.requested_at||'').localeCompare(a.requested_at||''));
+  renderAccessRequestsSA(rows);
+}
+function renderAccessRequestsSA(rows){
+  document.getElementById('arsa-tbody').innerHTML=rows.map(r=>`<tr>
+    <td><strong>${r.full_name}</strong><br><span class="mono" style="font-size:11px;color:var(--text3)">${r.username}</span></td>
+    <td>${r.requested_by}<br><span style="font-size:11px;color:var(--text3)">from ${SYSTEMS[r.home_system]?.name||r.home_system}</span></td>
+    <td>${SYSTEMS[r.requested_system]?.name||r.requested_system}</td>
+    <td style="max-width:200px;font-size:12px;color:var(--text2)">${r.note||'—'}</td>
+    <td>${arsaStatusBadge(r.status)}</td>
+    <td style="font-size:11px;color:var(--text3)">${r.requested_at}</td>
+    <td style="display:flex;gap:4px">
+      ${r.status==='pending'?`
+        <button class="btn btn-success btn-sm" onclick="openApproveSA('${r.id}')">✅ Approve</button>
+        <button class="btn btn-danger btn-sm" onclick="denySA('${r.id}')">✖ Deny</button>
+      `:(r.resolved_by?`<span style="font-size:11px;color:var(--text3)">by ${r.resolved_by}</span>`:'')}
+    </td>
+  </tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--text3)">No requests</td></tr>';
+}
+let approveRequestIdSA=null;
+function openApproveSA(id){
+  const r=allAccessRequestsSA.find(x=>x.id===id);if(!r)return;
+  approveRequestIdSA=id;
+  document.getElementById('arsa-approve-desc').textContent=`Grant ${r.full_name} (${r.username}) access to ${SYSTEMS[r.requested_system]?.name||r.requested_system}?`;
+  document.getElementById('arsa-approve-system-name').textContent=SYSTEMS[r.requested_system]?.name||r.requested_system;
+  const roles=arsaRolesForSystem(r.requested_system);
+  document.getElementById('arsa-approve-role').innerHTML=roles.map(role=>`<option value="${role}">${role.charAt(0).toUpperCase()+role.slice(1)}</option>`).join('');
+  UI.openModal('arsa-approve-modal');
+}
+async function confirmApproveSA(){
+  const r=allAccessRequestsSA.find(x=>x.id===approveRequestIdSA);if(!r)return;
+  const role=document.getElementById('arsa-approve-role').value;
+  UI.loading(true,'Approving...');
+  try{
+    const accounts=await DB.read('accountsDB',true);
+    const acct=accounts.find(a=>a.username===r.username);
+    if(!acct)throw new Error('That account no longer exists.');
+    const systems=Auth.parseAssignedSystems(acct.assigned_system);
+    if(!systems.includes(r.requested_system))systems.push(r.requested_system);
+    const overrides=Auth.parseSystemRoles(acct.system_roles);
+    overrides[r.requested_system]=role;
+    const systemRolesStr=Object.entries(overrides).map(([s,ro])=>`${s}:${ro}`).join(',');
+    await DB.update('accountsDB',row=>row.username===r.username,{assigned_system:systems.join(','),system_roles:systemRolesStr});
+    await DB.update('accessRequestsDB',row=>row.id===r.id,{status:'approved',resolved_by:user.username,resolved_at:new Date().toISOString().split('T')[0]});
+    UI.toast('Access granted ✅','success');
+    UI.closeModal('arsa-approve-modal');
+    await loadAccessRequestsSA();
+  }catch(e){UI.toast('Error: '+e.message,'error');}
+  UI.loading(false);
+}
+function denySA(id){
+  UI.confirm('Deny this access request?',async()=>{
+    UI.loading(true);
+    try{await DB.update('accessRequestsDB',r=>r.id===id,{status:'denied',resolved_by:user.username,resolved_at:new Date().toISOString().split('T')[0]});UI.toast('Request denied','success');await loadAccessRequestsSA();}
+    catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  });
+}
 
 // Global add/edit
 function toggleGumSystem(){
