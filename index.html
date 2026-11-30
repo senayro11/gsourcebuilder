@@ -20,6 +20,7 @@
     .login-wrap { width:100%; max-width:420px; padding:24px; }
     .login-logo { text-align:center; margin-bottom:36px; }
     .login-logo .logo-icon { font-size:52px; margin-bottom:12px; }
+    .login-logo .logo-img { width:88px; height:88px; object-fit:contain; margin-bottom:12px; }
     .login-logo h1 { font-size:24px; font-weight:800; color:var(--white); }
     .login-logo p  { color:var(--text2); margin-top:4px; font-size:14px; }
     .login-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:32px; }
@@ -44,7 +45,7 @@
 <!-- Main login (hidden until ready) -->
 <div class="login-wrap" id="main-login" style="display:none">
   <div class="login-logo">
-    <div class="logo-icon">🏢</div>
+    <div class="logo-icon" id="login-logo-icon">🏢</div>
     <h1>Enterprise System</h1>
     <p>Integrated Business Management</p>
   </div>
@@ -99,6 +100,29 @@ function bootstrap() {
   }
   document.getElementById('loading-screen').style.display = 'none';
   document.getElementById('main-login').style.display     = '';
+  applyCompanyLogo();
+}
+
+// Plain same-origin fetch of the deployed site's own db/appconfig.txt --
+// no GitHub token needed (there isn't one yet before login), since this
+// is just the public static file GitHub Pages is already serving.
+async function applyCompanyLogo() {
+  try {
+    const res = await fetch('db/appconfig.txt', { cache: 'no-store' });
+    if (!res.ok) return;
+    const lines = (await res.text()).trim().split('\n');
+    const headers = lines[0].split('|');
+    const logoRow = lines.slice(1).map(line => {
+      const vals = line.split('|');
+      const obj = {};
+      headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || '').trim(); });
+      return obj;
+    }).find(r => r.key === 'logo');
+    const logoPath = logoRow?.value;
+    if (!logoPath) return;
+    document.getElementById('login-logo-icon').outerHTML =
+      `<img src="${logoPath}" class="logo-img" id="login-logo-icon" alt="Company logo">`;
+  } catch (e) { /* keep the default 🏢 icon */ }
 }
 
 async function doLogin() {
