@@ -100,11 +100,12 @@ const AccessRequests = (() => {
 </div>`);
   }
 
-  // Roles a system can grant -- mirrors usermgmt.js's supportsUserRole()
-  // pattern: Preventive & PM also offer a view-only "user" role.
+  // Roles a system can grant -- mirrors usermgmt.js's supportsUserRole():
+  // Preventive & PM use a simplified Admin/Staff/User set (no OJT/Guest,
+  // which never carried a distinct meaning there).
   function rolesForSystem(system) {
     return (system === 'pm' || system === 'preventive')
-      ? ['admin','staff','ojt','user','guest']
+      ? ['admin','staff','user']
       : ['admin','staff','ojt','guest'];
   }
 

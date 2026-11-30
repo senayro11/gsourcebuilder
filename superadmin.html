@@ -513,7 +513,7 @@ document.querySelectorAll('.tab').forEach(t=>{
 let allAccessRequestsSA = [];
 function arsaRolesForSystem(system) {
   return (system === 'pm' || system === 'preventive')
-    ? ['admin','staff','ojt','user','guest']
+    ? ['admin','staff','user']
     : ['admin','staff','ojt','guest'];
 }
 function arsaStatusBadge(s){const map={pending:'badge-warning',approved:'badge-success',denied:'badge-danger'};return`<span class="badge ${map[s]||'badge-gray'}">${(s||'').toUpperCase()}</span>`;}
