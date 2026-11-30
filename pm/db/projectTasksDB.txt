@@ -1,6 +1,6 @@
 id|project_id|task_name|start_date|end_date|progress|assigned_to|status|sort_order|phase_id|priority|depends_on
 TASK001|PROJ002|Stadfhh|2026-08-01|2026-08-31|100||in_progress|0|PHASE001|medium|
-TASK002|PROJ004|Define system requirements (Sensor specs, alert thresholds, user roles)|2026-05-15|2026-05-14|39|Ville|in_progress|0|PHASE004|medium|
+TASK002|PROJ004|Define system requirements (Sensor specs, alert thresholds, user roles)|2026-05-15|2026-05-14|100|Ville|in_progress|0|PHASE004|medium|
 TASK003|PROJ004|Hardware component selection|2026-05-17|2026-05-18|100|Ville|in_progress|1|PHASE004||
 TASK004|PROJ004|Network & web architecture design (Wifi, AP, http server)|2026-08-13|2026-08-18|19|Ville|in_progress|2|PHASE005|medium|
 TASK005|PROJ004|User role & access matrix Superadmin / Admin / Staff / Guest permissions|2026-08-18|2026-08-22|100|Ville|completed|3|PHASE006|medium|
