@@ -1,3 +1,3 @@
 id|name|client|description|start_date|end_date|budget|status|progress|created_by|created_at|assigned_users
 PROJ002|Website EIS|Gsource builder||2026-08-01|2026-09-25|60000|ongoing|5|superadmin|2026-08-08|
-PROJ004|Web based Seismic|Vtech||2026-05-16|2026-12-31|20000|planning|49|superadmin|2026-11-30|
+PROJ004|Web based Seismic|Vtech||2026-05-16|2026-12-31|20000|planning|57|superadmin|2026-11-30|
