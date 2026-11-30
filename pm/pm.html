@@ -204,7 +204,11 @@
         </select>
       </div>
     </div>
-    <div class="form-group"><label>Progress (%)</label><input type="number" id="pf-progress" min="0" max="100" value="0"></div>
+    <div class="form-group">
+      <label>Progress (%)</label>
+      <div id="pf-progress-display" style="padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-weight:600">0%</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Awtomatikong kinukuha ito bilang average ng Progress % ng mga task sa Task Tracker ng project na ito -- i-edit ang mga task para baguhin ito.</div>
+    </div>
     <div class="form-group" id="pf-assigned-group" data-role="admin,superadmin">
       <label>Share this project only with:</label>
       <div id="pf-assigned-users" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:160px;overflow-y:auto">
@@ -309,6 +313,7 @@ function switchTab(tabId, el) {
   if (pane) pane.classList.add('active');
   document.querySelectorAll('#sidebar-nav .nav-item[data-tab]').forEach(n=>n.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (tabId==='tab-projects') renderProjects(visibleProjects, 1);
   if (tabId==='tab-gantt') loadGantt();
   if (tabId==='tab-tasks') loadTaskTracker();
   if (tabId==='tab-cost') loadCost();
@@ -455,7 +460,7 @@ async function openAddProject() {
   document.getElementById('pf-start').value = '';
   document.getElementById('pf-end').value = '';
   document.getElementById('pf-status').value = 'planning';
-  document.getElementById('pf-progress').value = 0;
+  document.getElementById('pf-progress-display').textContent = '0%';
   document.getElementById('proj-modal-title').textContent = '+ New Project';
   await renderAssignedUsersCheckboxes([]);
   UI.openModal('proj-modal');
@@ -470,7 +475,7 @@ async function editProject(id) {
   document.getElementById('pf-end').value = p.end_date;
   document.getElementById('pf-budget').value = p.budget;
   document.getElementById('pf-status').value = p.status;
-  document.getElementById('pf-progress').value = p.progress || 0;
+  document.getElementById('pf-progress-display').textContent = (p.progress || 0) + '%';
   document.getElementById('proj-modal-title').textContent = '✏️ Edit Project';
   await renderAssignedUsersCheckboxes(projectAssignedUsers(p));
   UI.openModal('proj-modal');
@@ -486,8 +491,12 @@ async function saveProject() {
     description: document.getElementById('pf-desc').value.trim(),
     start_date: start, end_date: end,
     budget: document.getElementById('pf-budget').value || '0',
-    status: document.getElementById('pf-status').value,
-    progress: document.getElementById('pf-progress').value || '0'
+    status: document.getElementById('pf-status').value
+    // progress is NOT set here -- it's derived from the Task Tracker (see
+    // recalcProjectProgress()), never typed in directly. A fresh project
+    // gets progress:'0' below since it has no tasks yet; editing an
+    // existing project must never touch this field, so it stays merged
+    // in from whatever recalcProjectProgress last wrote.
   };
   // Only Admin/SuperAdmin can set who a project is shared with -- anyone
   // else's edit leaves the existing sharing list untouched, and if a
@@ -505,7 +514,7 @@ async function saveProject() {
       UI.toast('Updated ✅','success');
     } else {
       const all = await DB.read('projectsDB', true);
-      await DB.insert('projectsDB', { id: DB.nextId(all,'id','PROJ'), ...data, created_by: user.username, created_at: new Date().toISOString().split('T')[0] });
+      await DB.insert('projectsDB', { id: DB.nextId(all,'id','PROJ'), ...data, progress: '0', created_by: user.username, created_at: new Date().toISOString().split('T')[0] });
       UI.toast('Added ✅','success');
     }
     UI.closeModal('proj-modal');
@@ -562,6 +571,7 @@ async function loadGantt() {
   UI.loading(true,'Loading Gantt chart...');
   try {
     await loadTasksAndPhases();
+    await recalcAllProjectProgress();
     renderGantt();
     ensureGanttResizeObserver();
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
@@ -827,6 +837,7 @@ async function loadTaskTracker() {
   UI.loading(true, 'Loading tasks...');
   try {
     await loadTasksAndPhases();
+    await recalcAllProjectProgress();
     renderTaskTracker();
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
   UI.loading(false);
@@ -883,13 +894,45 @@ function renderTaskTrackerTable(rows, page) {
   Auth.applyUIPermissions(user, 'pm');
 }
 
+// A project's Progress % is derived from its own tasks, not typed in
+// directly -- the average of every task's Progress % in the Task
+// Tracker, rounded to the nearest whole number. No tasks yet = 0%.
+function computeProjectProgress(projectId) {
+  const tasks = projectTasks.filter(t => t.project_id === projectId);
+  if (!tasks.length) return 0;
+  const sum = tasks.reduce((s,t) => s + (parseFloat(t.progress) || 0), 0);
+  return Math.round(sum / tasks.length);
+}
+// Recomputes one project's Progress % from its current tasks and
+// persists it to projectsDB, keeping the in-memory project lists (and
+// thus the Projects tab / Gantt summary, which just read p.progress)
+// in sync without a full reload.
+async function recalcProjectProgress(projectId) {
+  const value = String(computeProjectProgress(projectId));
+  const p = allProjects.find(x => x.id === projectId);
+  if (p && p.progress === value) return;
+  try { await DB.update('projectsDB', r=>r.id===projectId, { progress: value }); } catch(e) { return; }
+  if (p) p.progress = value;
+}
+// Sweeps every known project once tasks/phases are loaded, so a project
+// whose Progress % is still a stale, manually-entered number (from
+// before this became derived) catches up to its tasks' real average the
+// next time Gantt or Task Tracker is opened -- no separate migration
+// needed.
+async function recalcAllProjectProgress() {
+  for (const p of allProjects) await recalcProjectProgress(p.id);
+}
+
 // Re-reads and re-renders whichever of Gantt/Task Tracker is currently
 // visible after any task CRUD, so the two views (same underlying data,
 // different filters) never go stale relative to each other.
-async function refreshTaskViews() {
+async function refreshTaskViews(projectIds) {
   await loadTasksAndPhases();
+  const ids = [].concat(projectIds || []).filter(Boolean);
+  for (const id of new Set(ids)) await recalcProjectProgress(id);
   if (document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
   if (document.getElementById('tab-tasks').classList.contains('active')) renderTaskTracker();
+  if (document.getElementById('tab-projects').classList.contains('active')) renderProjects(visibleProjects, 1);
 }
 
 // Phase dropdown for the Add/Edit Task modal -- scoped to whichever
@@ -948,6 +991,7 @@ function editTask(id) {
 }
 async function saveTask() {
   const projectId = document.getElementById('tf-project').value;
+  const origProjectId = editTaskId ? (projectTasks.find(x=>x.id===editTaskId) || {}).project_id : null;
   const name = document.getElementById('tf-name').value.trim();
   const start = document.getElementById('tf-start').value;
   const end = document.getElementById('tf-end').value;
@@ -986,23 +1030,27 @@ async function saveTask() {
       UI.toast('Added ✅','success');
     }
     UI.closeModal('task-modal');
-    await refreshTaskViews();
+    await refreshTaskViews([projectId, origProjectId]);
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
   UI.loading(false);
 }
 function deleteTask() {
   if (!editTaskId) return;
+  const t = projectTasks.find(x=>x.id===editTaskId);
+  const projectId = t && t.project_id;
   UI.confirm('Delete this task?', async () => {
     UI.loading(true);
-    try { await DB.remove('projectTasksDB', r=>r.id===editTaskId); UI.toast('Deleted','success'); UI.closeModal('task-modal'); await refreshTaskViews(); }
+    try { await DB.remove('projectTasksDB', r=>r.id===editTaskId); UI.toast('Deleted','success'); UI.closeModal('task-modal'); await refreshTaskViews(projectId); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
 }
 function deleteTaskById(id) {
+  const t = projectTasks.find(x=>x.id===id);
+  const projectId = t && t.project_id;
   UI.confirm('Delete this task?', async () => {
     UI.loading(true);
-    try { await DB.remove('projectTasksDB', r=>r.id===id); UI.toast('Deleted','success'); await refreshTaskViews(); }
+    try { await DB.remove('projectTasksDB', r=>r.id===id); UI.toast('Deleted','success'); await refreshTaskViews(projectId); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
