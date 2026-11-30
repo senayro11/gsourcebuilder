@@ -4,4 +4,3 @@ TASK002|PROJ004|Define system requirements (Sensor specs, alert thresholds, user
 TASK003|PROJ004|Hardware component selection|2026-05-17|2026-05-18|80|Ville|in_progress|1|
 TASK004|PROJ004|Network & web architecture design (Wifi, AP, http server)|2026-08-13|2026-08-18|1|Ville|in_progress|2|
 TASK005|PROJ004|User role & access matrix Superadmin / Admin / Staff / Guest permissions|2026-08-18|2026-08-22|100|Ville|completed|3|
-TASK006|PROJ004|Ffed|2026-11-29|2026-12-02|90|Ville|in_progress|4|
