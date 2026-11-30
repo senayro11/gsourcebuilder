@@ -46,12 +46,13 @@
     <div class="topbar-right" id="topbar-right"></div>
   </header>
   <main class="main-content" id="main-content">
-    <!-- Dashboard: just the project stat cards -->
+    <!-- Dashboard: project stat cards + at-a-glance widgets -->
     <div class="tab-pane active" id="tab-dashboard">
       <div class="page-header-row" style="margin-bottom:16px">
         <div class="page-header"><h1>🏠 Dashboard</h1></div>
       </div>
       <div class="stats-grid" id="pm-stats"></div>
+      <div class="grid-2" style="margin-top:20px" id="pm-dashboard-widgets"></div>
     </div>
 
     <!-- Projects -->
@@ -331,6 +332,7 @@ function switchTab(tabId, el) {
   if (pane) pane.classList.add('active');
   document.querySelectorAll('#sidebar-nav .nav-item[data-tab]').forEach(n=>n.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (tabId==='tab-dashboard') renderDashboardWidgets();
   if (tabId==='tab-projects') renderProjects(visibleProjects, 1);
   if (tabId==='tab-gantt') loadGantt();
   if (tabId==='tab-tasks') loadTaskTracker();
@@ -369,6 +371,7 @@ function projectActualCost(projectId) {
 async function refreshAllProjectCosts() {
   allProjectCosts = await DB.read('projectCostsDB', true);
   if (document.getElementById('tab-projects').classList.contains('active')) renderProjects(visibleProjects, 1);
+  if (document.getElementById('tab-dashboard').classList.contains('active')) renderDashboardWidgets();
 }
 // Projects-list "Budget Used" cell -- same budget/actual-cost math as
 // the Project Cost tab's own summary cards, just condensed into one bar
@@ -451,15 +454,18 @@ function projStatusBadge(s) {
 async function loadAll() {
   UI.loading(true, 'Loading projects...');
   try {
-    [allProjects, allProjectCosts] = await Promise.all([
+    [allProjects, allProjectCosts, projectTasks, allPhases] = await Promise.all([
       DB.read('projectsDB', true),
-      DB.read('projectCostsDB', true)
+      DB.read('projectCostsDB', true),
+      DB.read('projectTasksDB', true),
+      DB.read('projectPhasesDB', true)
     ]);
     allProjects.sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
     visibleProjects = computeVisibleProjects();
     if (isPmAdmin()) await loadPmAssignableUsers();
     renderStats();
     renderProjects(visibleProjects, 1);
+    renderDashboardWidgets();
     populateProjectSelects();
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
   UI.loading(false);
@@ -474,6 +480,75 @@ function renderStats() {
     <div class="stat-card yellow"><div class="stat-label">Ongoing</div><div class="stat-value">${ongoing.length}</div></div>
     <div class="stat-card green"><div class="stat-label">Completed</div><div class="stat-value">${completed.length}</div></div>
     <div class="stat-card"><div class="stat-label">Total Budget</div><div class="stat-value" style="font-size:20px">${UI.peso(totalBudget)}</div></div>`;
+}
+
+function addDaysStr(base, n) {
+  const d = new Date(base); d.setDate(d.getDate() + n);
+  return d.toISOString().split('T')[0];
+}
+// Dashboard widgets: Upcoming Deadlines, Overdue, Budget Overview,
+// Status Breakdown, My Tasks -- all read-only summaries built from data
+// already loaded for the other tabs (projects/tasks/costs), scoped to
+// whichever projects this user can see. Clicking a task/project line
+// just opens its existing Edit modal rather than jumping tabs.
+function renderDashboardWidgets() {
+  const el = document.getElementById('pm-dashboard-widgets');
+  if (!el) return;
+  const visibleIds = visibleProjects.map(p => p.id);
+  const visibleTasks = projectTasks.filter(t => visibleIds.includes(t.project_id));
+  const in7Days = addDaysStr(todayStr(), 7);
+  const upcoming = visibleTasks.filter(t => !isTaskOverdue(t) && t.status !== 'completed' && t.end_date && t.end_date <= in7Days)
+    .sort((a,b) => (a.end_date||'').localeCompare(b.end_date||''));
+  const overdueTasks = visibleTasks.filter(isTaskOverdue).sort((a,b) => (a.end_date||'').localeCompare(b.end_date||''));
+  const overdueProjects = visibleProjects.filter(isProjectOverdue);
+  const me = (user.full_name || user.username || '').trim().toLowerCase();
+  const myTasks = visibleTasks.filter(t => t.status !== 'completed' && (t.assigned_to||'').trim().toLowerCase() === me)
+    .sort((a,b) => (a.end_date||'').localeCompare(b.end_date||''));
+  const totalBudget = visibleProjects.reduce((s,p)=>s+parseFloat(p.budget||0),0);
+  const totalActual = visibleProjects.reduce((s,p)=>s+projectActualCost(p.id),0);
+  const statusOrder = ['planning','ongoing','onhold','completed','cancelled'];
+  const statusLabels = { planning:'Planning', ongoing:'Ongoing', onhold:'On Hold', completed:'Completed', cancelled:'Cancelled' };
+
+  function taskLine(t) {
+    const proj = allProjects.find(p=>p.id===t.project_id);
+    return `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="editTask('${t.id}')">
+      <span>${t.task_name}${proj ? ` <small style="color:var(--text3)">— ${proj.name}</small>` : ''}</span>
+      <small style="color:var(--text3);white-space:nowrap">${UI.dateStr(t.end_date)}</small>
+    </div>`;
+  }
+  function projectLine(p) {
+    return `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="editProject('${p.id}')">
+      <span>${p.name} <small style="color:var(--text3)">(${p.client})</small></span>
+      <small style="color:var(--text3);white-space:nowrap">${UI.dateStr(p.end_date)}</small>
+    </div>`;
+  }
+  function emptyLine(msg) { return `<div style="padding:10px 0;color:var(--text3);font-size:13px">${msg}</div>`; }
+
+  el.innerHTML = `
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px">📅 Upcoming Deadlines (7 days)</div>
+      ${upcoming.length ? upcoming.slice(0,6).map(taskLine).join('') : emptyLine('Walang task na malapit nang mag-due 🎉')}
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px;color:var(--danger)">⚠️ Overdue</div>
+      ${(overdueTasks.length + overdueProjects.length) ? [...overdueProjects.map(projectLine), ...overdueTasks.map(taskLine)].slice(0,6).join('') : emptyLine('Wala namang overdue ✅')}
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:12px">💰 Budget Overview</div>
+      <div class="progress-bar"><div class="progress-bar-fill" style="width:${totalBudget>0?Math.min(100,Math.round(totalActual/totalBudget*100)):0}%;background:${totalActual>totalBudget?'var(--danger)':'var(--accent)'}"></div></div>
+      <small style="color:var(--text3)">${UI.peso(totalActual)} spent / ${UI.peso(totalBudget)} total budget${totalActual>totalBudget?' ⚠️ Over':''}</small>
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px">📊 Projects by Status</div>
+      ${statusOrder.map(s => {
+        const count = visibleProjects.filter(p=>p.status===s).length;
+        return `<div style="display:flex;justify-content:space-between;padding:4px 0">${projStatusBadge(s)}<span>${count}</span></div>`;
+      }).join('')}
+    </div>
+    <div class="card" style="grid-column:1/-1">
+      <div class="card-title" style="margin-bottom:8px">✅ My Tasks</div>
+      ${myTasks.length ? myTasks.slice(0,8).map(taskLine).join('') : emptyLine('Walang task na naka-assign sa iyo sa ngayon.')}
+    </div>`;
 }
 
 function filterProjects() {
@@ -999,6 +1074,7 @@ async function refreshTaskViews(projectIds) {
   if (document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
   if (document.getElementById('tab-tasks').classList.contains('active')) renderTaskTracker();
   if (document.getElementById('tab-projects').classList.contains('active')) renderProjects(visibleProjects, 1);
+  if (document.getElementById('tab-dashboard').classList.contains('active')) renderDashboardWidgets();
 }
 
 // Phase dropdown for the Add/Edit Task modal -- scoped to whichever
