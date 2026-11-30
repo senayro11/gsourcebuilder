@@ -189,6 +189,7 @@
   Auth.loadToken();
   const user = Auth.guard('budget');
   if (!user) throw 0;
+  user.role = Auth.roleForSystem(user, 'budget');
   const TABS = [
     { id:'tab-overview', icon:'📊', label:'Overview' },
     { id:'tab-expenses', icon:'💸', label:'Expenses' },

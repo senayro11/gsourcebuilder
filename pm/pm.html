@@ -294,6 +294,7 @@
 Auth.loadToken();
 const user = Auth.guard('pm');
 if (!user) throw 0;
+user.role = Auth.roleForSystem(user, 'pm');
 const TABS = [
   { id:'tab-dashboard', icon:'🏠', label:'Dashboard' },
   { id:'tab-projects',  icon:'📁', label:'Projects' },
@@ -365,8 +366,10 @@ async function loadPmAssignableUsers() {
   if (pmAssignableUsers) return pmAssignableUsers;
   try {
     const all = await DB.withPath('db', () => DB.read('accountsDB', true));
-    pmAssignableUsers = all.filter(u =>
-      Auth.hasAssignedSystem(u, 'pm') && u.role !== 'admin' && u.role !== 'superadmin');
+    pmAssignableUsers = all.filter(u => {
+      const pmRole = Auth.roleForSystem(u, 'pm');
+      return Auth.hasAssignedSystem(u, 'pm') && pmRole !== 'admin' && pmRole !== 'superadmin';
+    });
   } catch (e) { pmAssignableUsers = []; }
   return pmAssignableUsers;
 }
@@ -378,7 +381,7 @@ async function renderAssignedUsersCheckboxes(checkedUsernames) {
   box.innerHTML = users.map(u => `
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
       <input type="checkbox" class="pf-assigned-check" value="${u.username}" ${checkedUsernames.includes(u.username) ? 'checked' : ''}>
-      ${u.full_name} <span style="color:var(--text3)">(${u.username} — ${u.role})</span>
+      ${u.full_name} <span style="color:var(--text3)">(${u.username} — ${Auth.roleForSystem(u,'pm')})</span>
     </label>`).join('');
 }
 

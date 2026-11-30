@@ -31,6 +31,7 @@ const Auth = (() => {
       const sessionUser = {
         username: user.username, full_name: user.full_name,
         role: user.role, assigned_system: user.assigned_system,
+        system_roles: user.system_roles || '',
         email: user.email, employee_id: user.employee_id || '',
         login_time: new Date().toISOString()
       };
@@ -91,6 +92,27 @@ const Auth = (() => {
     return (PERMISSIONS[system]?.[user.role] || []).includes(action);
   }
 
+  // system_roles holds "system:role" pairs (e.g. "pm:user,preventive:staff")
+  // for an account whose role differs per linked system -- set when a
+  // system's own admin approves an access request and picks the role
+  // THEY want that account to have in THEIR system, independent of
+  // whatever role it already has elsewhere. Missing/empty for an account
+  // that was never granted a different per-system role, which falls back
+  // to its one flat `role` everywhere (old data keeps working as-is).
+  function parseSystemRoles(systemRolesStr) {
+    const out = {};
+    String(systemRolesStr || '').split(',').map(s => s.trim()).filter(Boolean).forEach(pair => {
+      const [sys, role] = pair.split(':').map(s => s.trim());
+      if (sys && role) out[sys] = role;
+    });
+    return out;
+  }
+  function roleForSystem(user, system) {
+    if (user.role === 'superadmin') return 'superadmin';
+    const overrides = parseSystemRoles(user.system_roles);
+    return overrides[system] || user.role;
+  }
+
   // What systems appear in nav/dashboard for this user
   function getAccessibleSystems(user) {
     if (user.role === 'superadmin') return Object.keys(SYSTEMS);
@@ -126,5 +148,5 @@ const Auth = (() => {
   return { login, logout, guard, getSession, setSession, clearSession,
            saveToken, loadToken, canAccessSystem, hasPermission,
            getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl,
-           parseAssignedSystems, hasAssignedSystem };
+           parseAssignedSystems, hasAssignedSystem, parseSystemRoles, roleForSystem };
 })();

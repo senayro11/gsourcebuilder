@@ -1676,7 +1676,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Update UI with session info
   document.getElementById('sidebar-name').textContent   = session.full_name;
-  document.getElementById('sidebar-role').textContent   = session.role.toUpperCase();
+  document.getElementById('sidebar-role').textContent   = roleForAttendance(session).toUpperCase();
   applyAvatarPhoto(document.getElementById('sidebar-avatar'), session.full_name, await getSessionEmployeePhoto(session));
   document.getElementById('dash-welcome-name').textContent = session.full_name.split(' ')[0];
 
@@ -1811,12 +1811,27 @@ function handleEmployeePhotoSelect(e) {
 // marked data-restrict="admin" are hidden, and the shared Attendance/Payslip
 // pages below auto-lock to the logged-in employee.
 let isDeptHead = false;
-function isEssSession(session) { return session.role !== 'admin' && session.role !== 'superadmin'; }
+// An account's role can differ per linked system (system_roles holds
+// "system:role" pairs, e.g. "pm:user,preventive:staff", set when that
+// system's own admin approves an access request) -- falls back to the
+// one flat `role` when there's no attendance-specific override. Works
+// the same on a logged-in session AND on any listed account row (both
+// just need a .role and an optional .system_roles).
+function roleForAttendance(row) {
+  if (!row || row.role === 'superadmin') return row?.role;
+  const overrides = {};
+  String(row.system_roles || '').split(',').map(s=>s.trim()).filter(Boolean).forEach(pair => {
+    const [sys, role] = pair.split(':').map(s=>s.trim());
+    if (sys && role) overrides[sys] = role;
+  });
+  return overrides.attendance || row.role;
+}
+function isEssSession(session) { const r = roleForAttendance(session); return r !== 'admin' && r !== 'superadmin'; }
 // "user" role: a view-only HR assistant -- can browse HR Management
 // (Employee List / Department / Position / Holidays) but never add/edit/
 // delete anything there. See renderEmpTable/renderDeptTable/
 // renderPositionsTable/renderHolTable for the per-row button checks.
-function isViewOnlySession(session) { return session.role === 'user'; }
+function isViewOnlySession(session) { return roleForAttendance(session) === 'user'; }
 
 async function applyAccessRestrictions(session) {
   const isAdmin = !isEssSession(session);
@@ -4006,12 +4021,12 @@ async function loadUsers() {
   }catch(e){Toast.show('Error: '+e.message,'error');}
   Loading.hide();
 }
-function renderUserStats(){const roles=['admin','user','staff','ojt','guest'];document.getElementById('user-stats').innerHTML=roles.map(r=>`<div class="stat-card"><div><div class="stat-value">${allUsers.filter(u=>u.role===r).length}</div><div class="stat-label">${r.toUpperCase()}</div></div></div>`).join('');}
-function filterUsers(){const q=(document.getElementById('user-search')?.value||'').toLowerCase();const role=document.getElementById('user-role-filter')?.value||'';let rows=allUsers;if(q)rows=rows.filter(u=>u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));if(role)rows=rows.filter(u=>u.role===role);renderUserTable(rows,1);}
-function renderUserTable(rows,page){const paged=paginate(rows,page,getPerPage('user-pagination',10));document.getElementById('user-tbody').innerHTML=paged.rows.map(u=>{const emp=allEmployees.find(e=>e.id===u.employee_id);return`<tr><td class="mono">${u.username}</td><td>${u.full_name}</td><td>${Fmt.roleBadge(u.role)}</td><td>${emp?emp.name+'<br><small class="text-muted">'+emp.employee_id+'</small>':'<span style="color:var(--text3)">—</span>'}</td><td>${Fmt.statusBadge(u.status)}</td><td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-xs" onclick="editUser('${u.username}')">✏️</button><button class="btn btn-${u.status==='active'?'warning':'success'} btn-xs" onclick="toggleUser('${u.username}')">${u.status==='active'?'🔒':'🔓'}</button><button class="btn btn-danger btn-xs" onclick="deleteUser('${u.username}')">🗑</button></div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">No users</td></tr>';renderPager('user-pagination',paged,p=>renderUserTable(rows,p));}
+function renderUserStats(){const roles=['admin','user','staff','ojt','guest'];document.getElementById('user-stats').innerHTML=roles.map(r=>`<div class="stat-card"><div><div class="stat-value">${allUsers.filter(u=>roleForAttendance(u)===r).length}</div><div class="stat-label">${r.toUpperCase()}</div></div></div>`).join('');}
+function filterUsers(){const q=(document.getElementById('user-search')?.value||'').toLowerCase();const role=document.getElementById('user-role-filter')?.value||'';let rows=allUsers;if(q)rows=rows.filter(u=>u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));if(role)rows=rows.filter(u=>roleForAttendance(u)===role);renderUserTable(rows,1);}
+function renderUserTable(rows,page){const paged=paginate(rows,page,getPerPage('user-pagination',10));document.getElementById('user-tbody').innerHTML=paged.rows.map(u=>{const emp=allEmployees.find(e=>e.id===u.employee_id);return`<tr><td class="mono">${u.username}</td><td>${u.full_name}</td><td>${Fmt.roleBadge(roleForAttendance(u))}</td><td>${emp?emp.name+'<br><small class="text-muted">'+emp.employee_id+'</small>':'<span style="color:var(--text3)">—</span>'}</td><td>${Fmt.statusBadge(u.status)}</td><td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-xs" onclick="editUser('${u.username}')">✏️</button><button class="btn btn-${u.status==='active'?'warning':'success'} btn-xs" onclick="toggleUser('${u.username}')">${u.status==='active'?'🔒':'🔓'}</button><button class="btn btn-danger btn-xs" onclick="deleteUser('${u.username}')">🗑</button></div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">No users</td></tr>';renderPager('user-pagination',paged,p=>renderUserTable(rows,p));}
 
 async function openAddUser(){editUserId=null;['uf-username','uf-fullname','uf-email','uf-password','uf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('uf-role').value='staff';document.getElementById('uf-status').value='active';document.getElementById('uf-username').disabled=false;document.getElementById('uf-pw-label').textContent='Password *';document.getElementById('uf-pw-note').style.display='none';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}">${e.name} (${e.employee_id})</option>`).join('');document.querySelectorAll('#uf-link-systems .uf-link-check').forEach(el=>el.checked=false);document.getElementById('user-modal-title').textContent='+ Add User';Modal.open('user-modal');}
-function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=true;document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=u.role;document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');const linkedSystems=String(u.assigned_system||'').split(',').map(s=>s.trim()).filter(s=>s&&s!=='attendance'&&s!=='all');document.querySelectorAll('#uf-link-systems .uf-link-check').forEach(el=>el.checked=linkedSystems.includes(el.value));document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
+function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=true;document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=roleForAttendance(u);document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');const linkedSystems=String(u.assigned_system||'').split(',').map(s=>s.trim()).filter(s=>s&&s!=='attendance'&&s!=='all');document.querySelectorAll('#uf-link-systems .uf-link-check').forEach(el=>el.checked=linkedSystems.includes(el.value));document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
 async function saveUser(){
   const username=document.getElementById('uf-username').value.trim().toLowerCase(),fullName=document.getElementById('uf-fullname').value.trim(),role=document.getElementById('uf-role').value,pw=document.getElementById('uf-password').value,pw2=document.getElementById('uf-password2').value,status=document.getElementById('uf-status').value;
   if(!username||!fullName){Toast.show('Fill required fields','warning');return;}
@@ -4080,10 +4095,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const pmName = document.getElementById('pm-name');
     const pmRole = document.getElementById('pm-role');
     if (nameEl) nameEl.textContent = session.full_name;
-    if (roleEl) roleEl.textContent = session.role?.toUpperCase() || '';
+    if (roleEl) roleEl.textContent = roleForAttendance(session)?.toUpperCase() || '';
     applyAvatarPhoto(avEl, session.full_name, await getSessionEmployeePhoto(session));
     if (pmName) pmName.textContent = session.full_name;
-    if (pmRole) pmRole.textContent = session.role || '';
+    if (pmRole) pmRole.textContent = roleForAttendance(session) || '';
     loadNotifications();
   }, 500);
 });

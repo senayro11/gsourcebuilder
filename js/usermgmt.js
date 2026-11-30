@@ -146,7 +146,7 @@ const UserMgmt = (() => {
     const statsEl = document.getElementById('um-stats');
     statsEl.style.gridTemplateColumns = `repeat(${roles.length},1fr)`;
     statsEl.innerHTML = roles.map((r) => {
-      const c = allUsers.filter(u=>u.role===r&&u.status==='active').length;
+      const c = allUsers.filter(u=>Auth.roleForSystem(u,currentSystem)===r&&u.status==='active').length;
       return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center"><div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px">${r}</div><div style="font-size:22px;font-weight:700;color:var(--white)">${c}</div></div>`;
     }).join('');
   }
@@ -156,7 +156,7 @@ const UserMgmt = (() => {
     const role = document.getElementById('um-role-filter')?.value||'';
     let rows = allUsers;
     if (q)    rows = rows.filter(u => u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));
-    if (role) rows = rows.filter(u => u.role === role);
+    if (role) rows = rows.filter(u => Auth.roleForSystem(u,currentSystem) === role);
     renderTable(rows, 1);
   }
 
@@ -165,7 +165,7 @@ const UserMgmt = (() => {
     document.getElementById('um-tbody').innerHTML = paged.rows.map(u => `<tr>
       <td><strong class="mono">${u.username}</strong></td>
       <td>${u.full_name}</td>
-      <td>${UI.roleBadge(u.role)}</td>
+      <td>${UI.roleBadge(Auth.roleForSystem(u,currentSystem))}</td>
       <td>${UI.statusBadge(u.status)}</td>
       <td style="display:flex;gap:4px">
         <button class="btn btn-ghost btn-sm" onclick="UserMgmt.openEdit('${u.username}')">✏️</button>
@@ -196,7 +196,7 @@ const UserMgmt = (() => {
     document.getElementById('umf-username').disabled=true;
     document.getElementById('umf-fullname').value=u.full_name;
     document.getElementById('umf-email').value=u.email||'';
-    document.getElementById('umf-role').value=u.role;
+    document.getElementById('umf-role').value=Auth.roleForSystem(u,currentSystem);
     document.getElementById('umf-status').value=u.status;
     document.getElementById('umf-password').value='';
     document.getElementById('umf-password2').value='';

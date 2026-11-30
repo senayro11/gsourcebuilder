@@ -530,6 +530,7 @@
 Auth.loadToken();
 const user = Auth.guard('preventive');
 if (!user) throw 0;
+user.role = Auth.roleForSystem(user, 'preventive');
 
 const PREVENTIVE_TYPES = [
   { key:'fire_extinguisher',  label:'Fire Extinguisher',    icon:'🧯' },
