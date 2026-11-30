@@ -1875,12 +1875,18 @@ function deleteAccomplishmentReport(id) {
   });
 }
 
-loadAll();
-
-// Stay on whatever tab the user was on before a refresh, instead of
-// always resetting to the first tab. Only restore if that nav item is
-// still present and not permission-hidden.
-(function restoreLastTab() {
+// Wait for the initial load to finish before possibly switching tabs --
+// restoreLastTab() used to run synchronously right after an unawaited
+// loadAll(), so refreshing while on a non-default tab could switch
+// there before loadAll()'s fetch resolved, rendering it from
+// still-empty data with nothing left to re-render once the real data
+// arrived (that tab stayed blank until manually switched away and back
+// to).
+(async () => {
+  await loadAll();
+  // Stay on whatever tab the user was on before a refresh, instead of
+  // always resetting to the first tab. Only restore if that nav item is
+  // still present and not permission-hidden.
   const lastTab = sessionStorage.getItem('preventive_last_tab');
   if (!lastTab || lastTab === TABS[0].id) return;
   const el = document.querySelector(`#sidebar-nav .nav-item[data-tab="${lastTab}"]`);

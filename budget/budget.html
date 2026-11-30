@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Budget & Finance — Enterprise</title>
-  <link rel="stylesheet" href="css/budget.css?v=20261130a">
+  <link rel="stylesheet" href="css/budget.css?v=20261130b">
   <script>
     // Applied before first paint so a saved theme preference doesn't
     // flash the wrong theme first -- default (no saved value) is dark,
@@ -343,12 +343,18 @@
 
   // Set default month to current
   document.getElementById('ov-month').value=new Date().toISOString().substring(0,7);
-  loadAll();
-
-  // Stay on whatever tab the user was on before a refresh, instead of
-  // always resetting to the first tab. Only restore if that nav item is
-  // still present and not permission-hidden.
-  (function restoreLastTab() {
+  // Wait for the initial load to finish before possibly switching tabs --
+  // restoreLastTab() used to run synchronously right after an unawaited
+  // loadAll(), so refreshing while on Expenses/Income/Debts could switch
+  // there before loadAll()'s fetch resolved, rendering that tab's table
+  // from still-empty allEntries -- loadAll() only re-renders the Overview
+  // tab's own widgets when it finishes, so nothing ever repopulated the
+  // other tab's table until the user manually switched away and back.
+  (async () => {
+    await loadAll();
+    // Stay on whatever tab the user was on before a refresh, instead of
+    // always resetting to the first tab. Only restore if that nav item
+    // is still present and not permission-hidden.
     const lastTab = sessionStorage.getItem('budget_last_tab');
     if (!lastTab || lastTab === TABS[0].id) return;
     const el = document.querySelector(`#sidebar-nav .nav-item[data-tab="${lastTab}"]`);
