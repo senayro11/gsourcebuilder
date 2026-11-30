@@ -1,1 +1,4 @@
 id|username|full_name|home_system|requested_system|requested_role|note|status|requested_by|requested_at|resolved_by|resolved_at|resolved_note
+AR001|admin_att|Edz|attendance|preventive||Hello|approved|hradmin|2026-11-30|superadmin|2026-11-30|
+AR002|hrstaff|Red Matienzo|attendance|pos||Xxv|denied|hradmin|2026-11-30|superadmin|2026-11-30|
+AR003|hrstaff|Red Matienzo|attendance|pm|||approved|hradmin|2026-11-30|superadmin|2026-11-30|
