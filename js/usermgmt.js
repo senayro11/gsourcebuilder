@@ -37,9 +37,9 @@ const UserMgmt = (() => {
         <option value="">All Roles</option>
         <option value="admin">Admin</option>
         <option value="staff">Staff</option>
-        <option value="ojt">OJT</option>
+        <option value="ojt" id="um-role-filter-ojt">OJT</option>
         <option value="user" id="um-role-filter-user" style="display:none">User</option>
-        <option value="guest">Guest</option>
+        <option value="guest" id="um-role-filter-guest">Guest</option>
       </select>
       <button class="btn btn-primary btn-sm" onclick="UserMgmt.openAdd()">+ New User</button>
     </div>
@@ -71,9 +71,9 @@ const UserMgmt = (() => {
       <select id="umf-role">
         <option value="admin">Admin</option>
         <option value="staff">Staff</option>
-        <option value="ojt">OJT</option>
+        <option value="ojt" id="umf-role-ojt">OJT</option>
         <option value="user" id="umf-role-user" style="display:none">User</option>
-        <option value="guest">Guest</option>
+        <option value="guest" id="umf-role-guest">Guest</option>
       </select>
       <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This user will be able to access the <strong id="umf-system-name"></strong> system.</div>
     </div>
@@ -105,9 +105,11 @@ const UserMgmt = (() => {
 </div>`);
   }
 
-  // Preventive Maintenance & Project Management also offer a view-only
-  // "user" role (mirroring HR's own user/admin split) so an account can be
-  // linked into those systems without giving full admin access.
+  // Preventive Maintenance & Project Management use a simplified 3-role
+  // set (Admin/Staff/User) instead of the usual Admin/Staff/OJT/Guest --
+  // OJT and Guest never carried a distinct meaning there (both were just
+  // plain view-only, identical to "user"), so they're hidden in favor of
+  // the one clear view-only option.
   function supportsUserRole() { return currentSystem === 'pm' || currentSystem === 'preventive'; }
 
   async function open() {
@@ -115,11 +117,13 @@ const UserMgmt = (() => {
     document.getElementById('um-system-label').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
     document.getElementById('umf-system-name').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
     document.getElementById('umf-system-name2').textContent = SYSTEMS[currentSystem]?.name || currentSystem;
-    const showUser = supportsUserRole();
-    const filterUserOpt = document.getElementById('um-role-filter-user');
-    const formUserOpt   = document.getElementById('umf-role-user');
-    if (filterUserOpt) filterUserOpt.style.display = showUser ? '' : 'none';
-    if (formUserOpt)   formUserOpt.style.display   = showUser ? '' : 'none';
+    const simplified = supportsUserRole();
+    document.getElementById('um-role-filter-user').style.display = simplified ? '' : 'none';
+    document.getElementById('umf-role-user').style.display       = simplified ? '' : 'none';
+    document.getElementById('um-role-filter-ojt').style.display  = simplified ? 'none' : '';
+    document.getElementById('umf-role-ojt').style.display        = simplified ? 'none' : '';
+    document.getElementById('um-role-filter-guest').style.display= simplified ? 'none' : '';
+    document.getElementById('umf-role-guest').style.display      = simplified ? 'none' : '';
     UI.loading(true, 'Loading users...');
     try {
       allUsers = (await DB.withPath('db', () => DB.read('accountsDB', true)))
@@ -132,7 +136,7 @@ const UserMgmt = (() => {
   }
 
   function renderStats() {
-    const roles = supportsUserRole() ? ['admin','staff','ojt','user','guest'] : ['admin','staff','ojt','guest'];
+    const roles = supportsUserRole() ? ['admin','staff','user'] : ['admin','staff','ojt','guest'];
     const statsEl = document.getElementById('um-stats');
     statsEl.style.gridTemplateColumns = `repeat(${roles.length},1fr)`;
     statsEl.innerHTML = roles.map((r) => {
@@ -166,9 +170,19 @@ const UserMgmt = (() => {
     UI.renderPagination('um-pagination', paged, p => renderTable(rows, p));
   }
 
+  // Resets the Add/Edit form's OJT/Guest options back to their normal
+  // hidden-if-simplified state, undoing any per-account reveal from a
+  // previous openEdit() call for an account with a legacy role.
+  function resetFormRoleOptions() {
+    const simplified = supportsUserRole();
+    document.getElementById('umf-role-ojt').style.display   = simplified ? 'none' : '';
+    document.getElementById('umf-role-guest').style.display = simplified ? 'none' : '';
+  }
+
   function openAdd() {
     editUsername = null;
     ['umf-username','umf-fullname','umf-email','umf-password','umf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+    resetFormRoleOptions();
     document.getElementById('umf-role').value='staff';
     document.getElementById('umf-status').value='active';
     document.getElementById('um-form-title').textContent='+ New User';
@@ -186,7 +200,18 @@ const UserMgmt = (() => {
     document.getElementById('umf-username').disabled=true;
     document.getElementById('umf-fullname').value=u.full_name;
     document.getElementById('umf-email').value=u.email||'';
-    document.getElementById('umf-role').value=Auth.roleForSystem(u,currentSystem);
+    resetFormRoleOptions();
+    const currentRole = Auth.roleForSystem(u,currentSystem);
+    // A legacy OJT/Guest role from before this system switched to the
+    // simplified Admin/Staff/User set is normally hidden from the
+    // dropdown -- reveal it just for this account so its real role
+    // shows correctly instead of silently falling back to the first
+    // visible option.
+    if (currentRole === 'ojt' || currentRole === 'guest') {
+      const opt = document.getElementById(`umf-role-${currentRole}`);
+      if (opt) opt.style.display = '';
+    }
+    document.getElementById('umf-role').value=currentRole;
     document.getElementById('umf-status').value=u.status;
     document.getElementById('umf-password').value='';
     document.getElementById('umf-password2').value='';
