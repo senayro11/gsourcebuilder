@@ -62,7 +62,11 @@ const UserMgmt = (() => {
       <button class="modal-close" onclick="UI.closeModal('um-form-backdrop')">✕</button>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Username *</label><input type="text" id="umf-username" placeholder="lowercase, no spaces"></div>
+      <div class="form-group">
+        <label>Username *</label>
+        <input type="text" id="umf-username" placeholder="lowercase, no spaces">
+        <div id="umf-username-warn" style="display:none;font-size:11px;color:var(--warning,#e8a33d);margin-top:4px">⚠️ Renaming this account won't update other places that stored the OLD username (e.g. a PM project's "Share with" list) -- re-check those after saving.</div>
+      </div>
       <div class="form-group"><label>Full Name *</label><input type="text" id="umf-fullname"></div>
     </div>
     <div class="form-group"><label>Email</label><input type="email" id="umf-email"></div>
@@ -190,14 +194,17 @@ const UserMgmt = (() => {
     document.getElementById('umf-pw-note').style.display='none';
     document.getElementById('umf-request-access-wrap').style.display='none';
     const uEl=document.getElementById('umf-username');if(uEl)uEl.disabled=false;
+    document.getElementById('umf-username-warn').style.display='none';
     UI.openModal('um-form-backdrop');
   }
 
   function openEdit(username) {
     const u = allUsers.find(x=>x.username===username); if(!u) return;
     editUsername = username;
+    const canRename = currentUser.role === 'superadmin';
     document.getElementById('umf-username').value=u.username;
-    document.getElementById('umf-username').disabled=true;
+    document.getElementById('umf-username').disabled=!canRename;
+    document.getElementById('umf-username-warn').style.display=canRename?'':'none';
     document.getElementById('umf-fullname').value=u.full_name;
     document.getElementById('umf-email').value=u.email||'';
     resetFormRoleOptions();
@@ -260,6 +267,17 @@ const UserMgmt = (() => {
         const systemRolesStr = Object.entries(overrides).map(([s,r]) => `${s}:${r}`).join(',');
         const updates = { full_name:fullName, email, status, system_roles: systemRolesStr };
         if (hashed) updates.password_hash = hashed;
+        // Only SuperAdmin can rename a username (see openEdit) -- the
+        // field is disabled otherwise, but guard here too since this is
+        // a destructive-ish change (other places that stored the OLD
+        // username, like a PM project's "Share with" list, won't follow).
+        if (currentUser.role === 'superadmin' && username !== editUsername) {
+          if (allAcc.find(u => u.username === username)) {
+            UI.toast('A user with this username already exists!','error');
+            UI.loading(false); return;
+          }
+          updates.username = username;
+        }
         await DB.withPath('db', () => DB.update('accountsDB', r=>r.username===editUsername, updates));
         UI.toast('User updated ✅','success');
       } else {

@@ -113,11 +113,37 @@ const AccessRequests = (() => {
     allRequests = await DB.withPath('db', () => DB.read('accessRequestsDB', true));
   }
 
-  async function pendingCountFor(system) {
+  // Raw GitHub Contents API fetch, independent of GITHUB_CONFIG.dbPath --
+  // used ONLY for this unawaited badge-count prefetch at page init.
+  // DB.withPath mutates that single shared global and restores it in a
+  // `finally` once its own read resolves; left unawaited (as init() does,
+  // deliberately, so the badge doesn't block page load) it can still be
+  // "in flight" with the global pointed at 'db' at the exact moment this
+  // page's OWN very-next DB call (e.g. loadAll()'s DB.read('projectsDB'))
+  // evaluates its URL, silently misdirecting that read/write to the root
+  // db/ folder instead of this system's own subfolder. A plain fetch here
+  // never touches that global, so it's safe to leave unawaited.
+  async function fetchAccessRequestsRaw() {
     try {
-      const rows = await DB.withPath('db', () => DB.read('accessRequestsDB', true));
-      return rows.filter(r => r.requested_system === system && r.status === 'pending').length;
-    } catch (e) { return 0; }
+      const { owner, repo, branch, token } = GITHUB_CONFIG;
+      const url = `https://api.github.com/repos/${owner}/${repo}/contents/db/accessRequestsDB.txt?ref=${branch}`;
+      const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+      if (!res.ok) return [];
+      const lines = (await res.text()).trim().split('\n');
+      if (lines.length < 1) return [];
+      const headers = lines[0].split('|');
+      return lines.slice(1).filter(l => l.trim()).map(line => {
+        const vals = line.split('|');
+        const obj = {};
+        headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || '').trim(); });
+        return obj;
+      });
+    } catch (e) { return []; }
+  }
+
+  async function pendingCountFor(system) {
+    const rows = await fetchAccessRequestsRaw();
+    return rows.filter(r => r.requested_system === system && r.status === 'pending').length;
   }
 
   async function open() {
