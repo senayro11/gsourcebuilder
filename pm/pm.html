@@ -353,7 +353,15 @@ let includeClosedProjects = false; // Gantt/Cost/Task Tracker project pickers hi
 // project once an admin ticks them under "Share this project only with".
 function isPmAdmin() { return user.role === 'admin' || user.role === 'superadmin'; }
 function projectAssignedUsers(p) { return String(p.assigned_users || '').split(',').map(s => s.trim()).filter(Boolean); }
-function todayStr() { return new Date().toISOString().split('T')[0]; }
+// "Today" as YYYY-MM-DD in the browser's LOCAL timezone, NOT
+// toISOString() (UTC) -- for a timezone ahead of UTC (e.g. the
+// Philippines, UTC+8), toISOString() silently rolls back to
+// "yesterday" any time before 8:00 AM local, which would delay every
+// overdue/upcoming-deadline check here by up to 8 hours a day.
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
 // "Overdue" is computed live from end_date vs. today -- independent of
 // the manually-set Status field, so a task/project that's simply never
 // been touched past its deadline still gets flagged (not just ones
