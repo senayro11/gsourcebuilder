@@ -435,6 +435,24 @@ input::placeholder { color: var(--text3); }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 
+/* Mobile hamburger + backdrop for the shared .sidebar/.sidebar.open
+   transform below -- a page using this layout (dashboard.html,
+   superadmin.html, users.html) needs a <button class="topbar-toggle"
+   id="sidebar-toggle-btn">☰</button> in its .navbar and a
+   <div class="sidebar-backdrop" id="sidebar-backdrop"></div> right
+   after <aside class="sidebar">, plus the same setupSidebarToggle()
+   wiring dashboard.html uses. Hidden on desktop; a per-system page
+   (pos.html etc.) has its own separate hamburger/backdrop markup and
+   ignores these rules. */
+.topbar-toggle {
+  display: none; width: 36px; height: 36px; border-radius: var(--radius);
+  background: var(--surface2); border: 1px solid var(--border);
+  align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text2); font-size: 18px; flex-shrink: 0;
+}
+.topbar-toggle:hover { color: var(--white); }
+.sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 85; }
+
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
   :root { --sidebar-w: 0px; }
@@ -443,6 +461,15 @@ input::placeholder { color: var(--text3); }
   .main { margin-left: 0; padding: 16px; }
   .form-row, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
+  .topbar-toggle { display: flex; }
+  .sidebar-backdrop.visible { display: block; }
+  /* A table sized to 100% squeezes every column to fit instead of
+     overflowing -- on a phone that crams a wide table (e.g. 7+ columns)
+     down to an unreadably tiny, wrapped mess instead of letting
+     .table-wrap's overflow-x:auto give it a horizontal scrollbar at a
+     normal, readable size. */
+  table { width: auto; min-width: 100%; }
+  th, td { white-space: nowrap; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */

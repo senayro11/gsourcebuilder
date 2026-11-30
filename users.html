@@ -19,6 +19,7 @@
 <body>
 <div class="app-layout">
   <nav class="navbar">
+    <button class="topbar-toggle" id="sidebar-toggle-btn">☰</button>
     <div class="navbar-brand" id="navbar-brand">🏢 Enterprise System</div>
     <div class="navbar-right">
       <div class="user-chip">
@@ -29,6 +30,7 @@
     </div>
   </nav>
   <aside class="sidebar" id="sidebar"></aside>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
   <main class="main">
     <div class="page-header-row" style="margin-bottom:24px">
       <div>
@@ -171,6 +173,23 @@
   }
   UI.buildNavbar(user, 'User Management');
   UI.buildSidebar(user, 'users');
+
+  // Mobile sidebar toggle -- opens/closes the shared .sidebar.open
+  // transform (css/style.css); tapping the backdrop closes it too.
+  (function setupSidebarToggle() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const btn = document.getElementById('sidebar-toggle-btn');
+    if (!sidebar || !backdrop || !btn) return;
+    function close() { sidebar.classList.remove('open'); backdrop.classList.remove('visible'); }
+    function toggle() {
+      const opening = !sidebar.classList.contains('open');
+      sidebar.classList.toggle('open', opening);
+      backdrop.classList.toggle('visible', opening);
+    }
+    btn.addEventListener('click', e => { e.stopPropagation(); toggle(); });
+    backdrop.addEventListener('click', close);
+  })();
 
   let allUsers=[], editUserId=null;
 
