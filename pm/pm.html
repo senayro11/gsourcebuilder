@@ -69,7 +69,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ID</th><th>Name</th><th>Client</th><th>Start</th><th>End</th><th>Budget</th><th>Status</th><th>Progress</th><th>Shared With</th><th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Client</th><th>Start</th><th>End</th><th>Budget</th><th>Budget Used</th><th>Status</th><th>Progress</th><th>Shared With</th><th>Actions</th></tr></thead>
             <tbody id="proj-tbody"></tbody>
           </table>
         </div>
@@ -343,7 +343,7 @@ Auth.applyUIPermissions(user, 'pm');
 UserMgmt.init(user, 'pm');
 AccessRequests.init(user, 'pm');
 
-let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
+let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], allProjectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
 let pmAssignableUsers = null; // lazy-loaded list of non-admin accounts that can see PM
 let includeClosedProjects = false; // Gantt/Cost/Task Tracker project pickers hide Completed & Cancelled projects by default
 
@@ -358,6 +358,31 @@ function todayStr() { return new Date().toISOString().split('T')[0]; }
 // someone remembered to mark "Delayed"/kept open).
 function isTaskOverdue(t) { return t.status !== 'completed' && !!t.end_date && t.end_date < todayStr(); }
 function isProjectOverdue(p) { return p.status !== 'completed' && p.status !== 'cancelled' && !!p.end_date && p.end_date < todayStr(); }
+// allProjectCosts holds EVERY cost entry (every project), kept alongside
+// allProjects so the Projects list can show Budget vs. Actual at a
+// glance -- separate from `projectCosts`, which is just the Project
+// Cost tab's own per-project ledger for whichever project is selected
+// there.
+function projectActualCost(projectId) {
+  return allProjectCosts.filter(c => c.project_id === projectId).reduce((s,c) => s + (parseFloat(c.amount) || 0), 0);
+}
+async function refreshAllProjectCosts() {
+  allProjectCosts = await DB.read('projectCostsDB', true);
+  if (document.getElementById('tab-projects').classList.contains('active')) renderProjects(visibleProjects, 1);
+}
+// Projects-list "Budget Used" cell -- same budget/actual-cost math as
+// the Project Cost tab's own summary cards, just condensed into one bar
+// so it's visible at a glance without opening that tab.
+function budgetUsedCellHtml(p) {
+  const budget = parseFloat(p.budget || 0);
+  const actual = projectActualCost(p.id);
+  if (!budget && !actual) return '<small style="color:var(--text3)">—</small>';
+  const pct = budget > 0 ? Math.round((actual / budget) * 100) : 100;
+  const over = budget > 0 && actual > budget;
+  return `
+    <div class="progress-bar"><div class="progress-bar-fill" style="width:${Math.min(100,pct)}%;background:${over?'var(--danger)':'var(--accent)'}"></div></div>
+    <small style="color:${over?'var(--danger)':'var(--text3)'}">${UI.peso(actual)} / ${UI.peso(budget)}${over ? ' ⚠️ Over' : ''}</small>`;
+}
 function computeVisibleProjects() {
   return isPmAdmin() ? allProjects : allProjects.filter(p => projectAssignedUsers(p).includes(user.username));
 }
@@ -426,7 +451,10 @@ function projStatusBadge(s) {
 async function loadAll() {
   UI.loading(true, 'Loading projects...');
   try {
-    allProjects = await DB.read('projectsDB', true);
+    [allProjects, allProjectCosts] = await Promise.all([
+      DB.read('projectsDB', true),
+      DB.read('projectCostsDB', true)
+    ]);
     allProjects.sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
     visibleProjects = computeVisibleProjects();
     if (isPmAdmin()) await loadPmAssignableUsers();
@@ -463,6 +491,7 @@ function renderProjects(rows, page) {
     <td>${UI.dateStr(p.start_date)}</td>
     <td>${UI.dateStr(p.end_date)}</td>
     <td>${UI.peso(p.budget)}</td>
+    <td style="min-width:130px">${budgetUsedCellHtml(p)}</td>
     <td>${projStatusBadge(p.status)}${isProjectOverdue(p) ? ' <span class="badge badge-danger" title="Past its end date and not yet Completed/Cancelled">⚠️ Overdue</span>' : ''}</td>
     <td style="min-width:110px">
       <div class="progress-bar"><div class="progress-bar-fill" style="width:${p.progress||0}%"></div></div>
@@ -474,7 +503,7 @@ function renderProjects(rows, page) {
       ${p.status==='completed' ? `<button class="btn btn-warning btn-sm" onclick="reopenProject('${p.id}')" data-role="admin,superadmin" title="Reopen (e.g. for a callback/rework job)">↩️ Reopen</button>` : ''}
       <button class="btn btn-danger btn-sm" onclick="deleteProject('${p.id}')" data-perm="delete" title="Delete">🗑</button>
     </td>
-  </tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text3)">No projects yet</td></tr>';
+  </tr>`).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--text3)">No projects yet</td></tr>';
   UI.renderPagination('proj-pagination', paged, p => renderProjects(rows, p));
   Auth.applyUIPermissions(user, 'pm');
 }
@@ -1153,13 +1182,14 @@ async function saveCost() {
     UI.toast('Added ✅','success');
     UI.closeModal('cost-modal');
     await loadCost();
+    await refreshAllProjectCosts();
   } catch(e) { UI.toast('Error: '+e.message,'error'); }
   UI.loading(false);
 }
 function deleteCost(id) {
   UI.confirm('Delete this cost entry?', async () => {
     UI.loading(true);
-    try { await DB.remove('projectCostsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadCost(); }
+    try { await DB.remove('projectCostsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadCost(); await refreshAllProjectCosts(); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
