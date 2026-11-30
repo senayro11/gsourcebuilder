@@ -394,6 +394,11 @@ input, select, textarea {
 }
 input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 input::placeholder { color: var(--text3); }
+/* The input/select/textarea rule above also catches checkboxes, stretching
+   them to a padded, border-wrapped 100%-wide box -- fine for a text field,
+   but it renders a checkbox as an oversized, oddly-centered blob. Reset
+   it back to a plain small checkbox wherever one appears in this file. */
+input[type="checkbox"] { width: 16px; padding: 0; background: none; border: none; flex-shrink: 0; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 /* ---- Search bar ---- */
@@ -594,6 +599,11 @@ input::placeholder { color: var(--text3); }
 @media (max-width: 768px) {
   .main-content { padding: 16px; }
   .form-row, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  /* Task Tracker's filter row sets its own inline grid-template-columns
+     (needs more than the usual 2 columns on desktop), which otherwise
+     overrides the plain .form-row rule above and runs the row off the
+     right edge of a phone screen. */
+  .pm-task-filter-row { grid-template-columns: 1fr !important; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
