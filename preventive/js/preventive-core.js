@@ -388,6 +388,23 @@ const Auth = (() => {
     return (PERMISSIONS[system]?.[user.role] || []).includes(action);
   }
 
+  // See js/auth.js for the full explanation -- system_roles holds
+  // "system:role" pairs for an account whose role differs per linked
+  // system, falling back to its one flat `role` when absent.
+  function parseSystemRoles(systemRolesStr) {
+    const out = {};
+    String(systemRolesStr || '').split(',').map(s => s.trim()).filter(Boolean).forEach(pair => {
+      const [sys, role] = pair.split(':').map(s => s.trim());
+      if (sys && role) out[sys] = role;
+    });
+    return out;
+  }
+  function roleForSystem(user, system) {
+    if (user.role === 'superadmin') return 'superadmin';
+    const overrides = parseSystemRoles(user.system_roles);
+    return overrides[system] || user.role;
+  }
+
   function getAccessibleSystems(user) {
     if (user.role === 'superadmin') return Object.keys(SYSTEMS);
     const systems = parseAssignedSystems(user.assigned_system);
@@ -418,7 +435,7 @@ const Auth = (() => {
   return { logout, guard, getSession, setSession, clearSession,
            saveToken, loadToken, canAccessSystem, hasPermission,
            getAccessibleSystems, applyUIPermissions, hashPassword, getHomeUrl,
-           parseAssignedSystems, hasAssignedSystem };
+           parseAssignedSystems, hasAssignedSystem, parseSystemRoles, roleForSystem };
 })();
 
 // ============================================================

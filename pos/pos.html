@@ -304,6 +304,7 @@
 Auth.loadToken();
 const user = Auth.guard('pos');
 if (!user) throw 0;
+user.role = Auth.roleForSystem(user, 'pos');
 const TABS = [
   { id:'tab-cashier',      icon:'🛒', label:'Cashier' },
   { id:'tab-transactions', icon:'📋', label:'Transactions', perm:'reports' },

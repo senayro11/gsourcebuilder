@@ -193,6 +193,7 @@
   Auth.loadToken();
   const user = Auth.guard('inventory');
   if (!user) throw 0;
+  user.role = Auth.roleForSystem(user, 'inventory');
   const TABS = [
     { id:'tab-products',  icon:'📦', label:'Products' },
     { id:'tab-movements', icon:'📊', label:'Stock Movements', perm:'reports' },
