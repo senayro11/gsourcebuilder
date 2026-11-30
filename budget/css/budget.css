@@ -531,6 +531,13 @@ input::placeholder { color: var(--text3); }
   .main-content { padding: 16px; }
   .form-row, .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
+  /* table{width:100%} (above) forces every column to squeeze/wrap to
+     fit the screen instead of scrolling -- on a narrow phone this
+     wraps a long Description across several lines and throws off the
+     whole row's vertical alignment. Let the table size itself to its
+     real content and scroll horizontally in .table-wrap instead. */
+  table { width: auto; min-width: 100%; }
+  th, td { white-space: nowrap; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
