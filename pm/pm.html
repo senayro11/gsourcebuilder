@@ -276,6 +276,13 @@
         </select>
       </div>
     </div>
+    <div class="form-group" id="tf-attachments-wrap" style="display:none">
+      <label>Attachments</label>
+      <div id="tf-attachments-list" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px"></div>
+      <input type="file" id="tf-attachment-input" style="display:none" onchange="handleTaskAttachmentSelect(event)">
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('tf-attachment-input').click()">📎 Upload File</button>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">Max ~700KB per file (plans, receipts, site photos, etc.)</div>
+    </div>
     <div class="form-group" id="tf-comments-wrap" style="display:none">
       <label>Comments</label>
       <div id="tf-comments-list" style="max-height:160px;overflow-y:auto;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px"></div>
@@ -1132,6 +1139,7 @@ function openAddTask(presetProjectId) {
   document.getElementById('task-modal-title').textContent = '+ Add Task';
   document.getElementById('task-delete-btn').style.display = 'none';
   document.getElementById('tf-comments-wrap').style.display = 'none';
+  document.getElementById('tf-attachments-wrap').style.display = 'none';
   UI.openModal('task-modal');
 }
 function editTask(id) {
@@ -1149,7 +1157,9 @@ function editTask(id) {
   document.getElementById('task-modal-title').textContent = '✏️ Edit Task';
   document.getElementById('task-delete-btn').style.display = '';
   document.getElementById('tf-comments-wrap').style.display = '';
+  document.getElementById('tf-attachments-wrap').style.display = '';
   loadTaskComments(id);
+  loadTaskAttachments(id);
   UI.openModal('task-modal');
 }
 async function saveTask() {
@@ -1216,6 +1226,95 @@ function deleteTaskById(id) {
     UI.loading(true);
     try { await DB.remove('projectTasksDB', r=>r.id===id); UI.toast('Deleted','success'); await refreshTaskViews(projectId); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Task Attachments ----
+// Files are stored as their own blob under pm/attachments/<task_id>/
+// (not embedded as base64 inside a .txt row) -- same reasoning as HR's
+// employee photos (see uploadEmployeePhoto in hr/attendance.html): a
+// base64 file per row would blow past GitHub's Contents API read/write
+// ceiling and bloat every read of the metadata table. Only
+// taskAttachmentsDB.txt gets a short relative path string.
+let taskAttachments = [];
+const MAX_ATTACHMENT_BYTES = 700 * 1024; // stay comfortably under the Contents API's ~1MB-of-base64 PUT ceiling
+function safeFileName(name) { return String(name || 'file').replace(/[^a-zA-Z0-9_.-]/g, '_'); }
+async function uploadTaskAttachmentFile(attachmentId, taskId, fileName, dataUri) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const relPath = `attachments/${taskId}/${attachmentId}_${safeFileName(fileName)}`;
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/pm/${relPath}`;
+  const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+  const base64 = dataUri.split(',')[1];
+  const res = await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ message: `Add attachment ${fileName} to ${taskId}`, content: base64, branch }) });
+  if (!res.ok) { const err = await res.json().catch(()=>({})); throw new Error(err.message || `Upload error ${res.status}`); }
+  return relPath;
+}
+async function loadTaskAttachments(taskId) {
+  const list = document.getElementById('tf-attachments-list');
+  list.innerHTML = '<div style="color:var(--text3);font-size:12px">Loading...</div>';
+  try {
+    const all = await DB.read('taskAttachmentsDB', true);
+    taskAttachments = all.filter(a => a.task_id === taskId).sort((a,b) => (a.uploaded_at||'').localeCompare(b.uploaded_at||''));
+    renderTaskAttachments();
+  } catch(e) { list.innerHTML = '<div style="color:var(--text3);font-size:12px">Could not load attachments.</div>'; }
+}
+function renderTaskAttachments() {
+  const list = document.getElementById('tf-attachments-list');
+  list.innerHTML = taskAttachments.length
+    ? taskAttachments.map(a => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">
+        <a href="${a.file_path}" target="_blank" rel="noopener">📎 ${escapeHtml(a.file_name)}</a>
+        <div style="display:flex;align-items:center;gap:8px">
+          <small style="color:var(--text3)">${UI.dateStr(a.uploaded_at)}</small>
+          <button class="btn btn-danger btn-sm" onclick="deleteTaskAttachment('${a.id}')" data-perm="delete">🗑</button>
+        </div>
+      </div>`).join('')
+    : '<div style="color:var(--text3);font-size:12px">No attachments yet.</div>';
+  Auth.applyUIPermissions(user, 'pm');
+}
+async function handleTaskAttachmentSelect(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !editTaskId) return;
+  if (file.size > MAX_ATTACHMENT_BYTES) { UI.toast('File is too big (max ~700KB)','warning'); return; }
+  const reader = new FileReader();
+  reader.onload = async (ev) => {
+    UI.loading(true, 'Uploading...');
+    try {
+      const all = await DB.read('taskAttachmentsDB', true);
+      const id = DB.nextId(all, 'id', 'ATT');
+      const filePath = await uploadTaskAttachmentFile(id, editTaskId, file.name, ev.target.result);
+      const row = { id, task_id: editTaskId, file_name: file.name, file_path: filePath, uploaded_by: user.full_name || user.username, uploaded_at: new Date().toISOString() };
+      await DB.insert('taskAttachmentsDB', row);
+      taskAttachments.push(row);
+      renderTaskAttachments();
+      UI.toast('Uploaded ✅','success');
+    } catch(err) { UI.toast('Error: '+err.message,'error'); }
+    UI.loading(false);
+  };
+  reader.readAsDataURL(file);
+}
+function deleteTaskAttachment(id) {
+  const a = taskAttachments.find(x=>x.id===id); if (!a) return;
+  UI.confirm('Delete this attachment?', async () => {
+    UI.loading(true);
+    try {
+      const { owner, repo, branch, token } = GITHUB_CONFIG;
+      const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' };
+      const infoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/pm/${a.file_path}?ref=${branch}`, { headers });
+      if (infoRes.ok) {
+        const sha = (await infoRes.json()).sha;
+        await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/pm/${a.file_path}`, {
+          method: 'DELETE',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: `Delete attachment from ${a.task_id}`, sha, branch })
+        });
+      }
+      await DB.remove('taskAttachmentsDB', r=>r.id===id);
+      taskAttachments = taskAttachments.filter(x=>x.id!==id);
+      renderTaskAttachments();
+      UI.toast('Deleted','success');
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
 }
