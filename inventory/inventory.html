@@ -189,6 +189,7 @@
 <script src="../js/config-ai.js?v=20261029a"></script>
 <script src="../js/ai-assistant.js?v=20261029a"></script>
 <script src="../js/usermgmt.js"></script>
+<script src="../js/accessrequests.js"></script>
 <script>
   Auth.loadToken();
   const user = Auth.guard('inventory');
@@ -212,6 +213,7 @@
   UI.buildSidebar(user, 'inventory', TABS);
   Auth.applyUIPermissions(user, 'inventory');
   UserMgmt.init(user, 'inventory');
+  AccessRequests.init(user, 'inventory');
 
   let allProds = [], allMovs = [], editProdId = null, prodPage = 1, movPage = 1;
 

@@ -290,6 +290,7 @@
 <script src="../js/config-ai.js?v=20261029a"></script>
 <script src="../js/ai-assistant.js?v=20261029a"></script>
 <script src="../js/usermgmt.js"></script>
+<script src="../js/accessrequests.js"></script>
 <script>
 Auth.loadToken();
 const user = Auth.guard('pm');
@@ -317,6 +318,7 @@ UI.buildNavbar(user, 'Project Management');
 UI.buildSidebar(user, 'pm', TABS);
 Auth.applyUIPermissions(user, 'pm');
 UserMgmt.init(user, 'pm');
+AccessRequests.init(user, 'pm');
 
 let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
 let pmAssignableUsers = null; // lazy-loaded list of non-admin accounts that can see PM

@@ -526,6 +526,7 @@
 <script src="../js/config-ai.js?v=20261029a"></script>
 <script src="../js/ai-assistant.js?v=20261029a"></script>
 <script src="../js/usermgmt.js"></script>
+<script src="../js/accessrequests.js"></script>
 <script>
 Auth.loadToken();
 const user = Auth.guard('preventive');
@@ -579,6 +580,7 @@ UI.buildNavbar(user, 'Preventive Maintenance');
 UI.buildSidebar(user, 'preventive', TABS);
 Auth.applyUIPermissions(user, 'preventive');
 UserMgmt.init(user, 'preventive');
+AccessRequests.init(user, 'preventive');
 
 let allClients=[], allClientPreventives=[], allFireExtUnits=[], allFeBatches=[], feFilteredRows=[];
 let feDashChart=null, feDashFloorChart=null, feDashStateChart=null, feDashTypeChart=null;
