@@ -116,6 +116,9 @@
         <div class="nav-item" data-page="user-mgmt" href="#" onclick="navigate('user-mgmt');return false" style="cursor:pointer">
           <span class="nav-icon">👥</span>User Management
         </div>
+        <div class="nav-item" data-page="access-requests" href="#" onclick="navigate('access-requests');return false" style="cursor:pointer">
+          <span class="nav-icon">🔑</span>Access Requests <span class="nav-badge" id="hr-ar-badge" style="display:none">0</span>
+        </div>
         <!-- Switch System (superadmin only -- quick jump to other systems without going back to the dashboard) -->
         <div class="nav-item nav-parent" id="nav-switch-system" style="display:none">
           <span class="nav-icon">🔀</span>Other Systems<span class="chevron">›</span>
@@ -1026,6 +1029,31 @@
     </div>
 
     <!-- =========================================
+         PAGE: ACCESS REQUESTS
+    ========================================= -->
+    <div id="page-access-requests" class="page-section" style="display:none">
+      <div class="page-header-row">
+        <div class="page-header"><h1>🔑 Access Requests</h1><p class="subtitle">Requests from other systems' admins to link an account here, and this system's own outgoing requests</p></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <select id="ar-hr-status-filter" style="padding:7px 10px" onchange="filterHrAccessRequests()">
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="denied">Denied</option>
+            <option value="">All</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Account</th><th>Requested By</th><th>Note</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+            <tbody id="ar-hr-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================
          PAGE: 13TH MONTH & BONUS
     ========================================= -->
     <div id="page-thirteenth-month" class="page-section" style="display:none">
@@ -1435,6 +1463,61 @@
   </div>
 </div>
 
+<!-- Approve Access Request Modal: pick the role this account gets in HR -->
+<div class="modal-backdrop" id="ar-hr-approve-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <span class="modal-title">✅ Approve Access</span>
+      <button class="modal-close" onclick="Modal.close('ar-hr-approve-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px" id="ar-hr-approve-desc"></p>
+    <div class="form-group">
+      <label>Give this account which role in HR Management?</label>
+      <select id="ar-hr-approve-role">
+        <option value="admin">Admin</option>
+        <option value="user">User</option>
+        <option value="staff">Staff</option>
+        <option value="ojt">OJT</option>
+        <option value="guest">Guest</option>
+      </select>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ This role only applies here -- it won't change their role anywhere else they're linked.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('ar-hr-approve-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmApproveHrAccessRequest()">Approve</button>
+    </div>
+  </div>
+</div>
+
+<!-- Request Access to Another System Modal (for an HR-managed account) -->
+<div class="modal-backdrop" id="ar-hr-request-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <span class="modal-title">🔗 Request Access to Another System</span>
+      <button class="modal-close" onclick="Modal.close('ar-hr-request-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px" id="ar-hr-request-desc"></p>
+    <div class="form-group">
+      <label>System</label>
+      <select id="ar-hr-request-system">
+        <option value="pos">Point of Sale</option>
+        <option value="inventory">Inventory</option>
+        <option value="budget">Budget &amp; Finance</option>
+        <option value="pm">Project Management</option>
+        <option value="preventive">Preventive Maintenance</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Note (optional)</label>
+      <textarea id="ar-hr-request-note" rows="3" placeholder="Why does this account need access?"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="Modal.close('ar-hr-request-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitHrAccessRequest()">Send Request</button>
+    </div>
+  </div>
+</div>
+
 <!-- 13th Month Bonus Edit Modal -->
 <div class="modal-backdrop" id="bonus-modal">
   <div class="modal" style="max-width:400px">
@@ -1687,6 +1770,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   startClock('topbar-clock');
   loadSidebarLogo();
   await applyAccessRestrictions(session);
+  if (!isEssSession(session)) loadHrAccessRequests();
   const isSuperAdmin = session.role === 'superadmin';
   const showSwitcher = isSuperAdmin || sessionSystems.length > 1;
   if (showSwitcher) {
@@ -1908,7 +1992,7 @@ function updateBreadcrumb(pageId) {
     'payroll-report':'Payroll Report','payroll-generate':'Generate Payroll','payslip':'Payslip',
     'departments':'Department','positions':'Position','shifts':'Shift Types','schedules':'Employee Schedule',
     'weekly-schedules':'Weekly Schedule',
-    'announcements':'Announcements','user-mgmt':'User Management',
+    'announcements':'Announcements','user-mgmt':'User Management','access-requests':'Access Requests',
     'thirteenth-month':'13th Month & Bonus','timein-terminal':'Time In/Out Terminal',
     'holiday-pay-settings':'Holiday Pay Settings',
     'edit-profile':'Edit Profile','change-password':'Change Password'
@@ -1964,6 +2048,7 @@ async function loadPage(pageId) {
     case 'weekly-schedules': await loadWeeklySchedules(); break;
     case 'announcements':    await loadAnnouncements(); break;
     case 'user-mgmt':        await loadUsers(); break;
+    case 'access-requests':  await loadHrAccessRequests(); break;
     case 'thirteenth-month': await load13thMonth(); break;
     case 'holiday-pay-settings': await loadHolidayPaySettings(); break;
     case 'timein-terminal':  break; // static page
@@ -4059,6 +4144,116 @@ async function saveUser(){
 }
 async function toggleUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;const ns=u.status==='active'?'suspended':'active';Loading.show();try{await rootDB(()=>HRDB.update('accountsDB',r=>r.username===username,{status:ns}));Toast.show(`User ${ns} ✅`,'success');await loadUsers();}catch(e){Toast.show('Error: '+e.message,'error');}Loading.hide();}
 function deleteUser(username){if(username==='hradmin'){Toast.show('Cannot delete admin account','warning');return;}const u=allUsers.find(x=>x.username===username);if(!u)return;const systems=String(u.assigned_system||'').split(',').map(s=>s.trim()).filter(Boolean);const multi=systems.length>1&&!systems.includes('all');const msg=multi?`Remove ${u.full_name}'s access to HR Management only? They will keep their same login and access to their other linked system(s).`:`Delete user "${username}"?`;Modal.confirm(msg,async()=>{Loading.show();try{if(multi){const remaining=systems.filter(s=>s!=='attendance').join(',');await rootDB(()=>HRDB.update('accountsDB',r=>r.username===username,{assigned_system:remaining}));Toast.show('Access removed ✅','success');}else{await rootDB(()=>HRDB.remove('accountsDB',r=>r.username===username));Toast.show('User deleted','success');}await loadUsers();}catch(e){Toast.show('Error: '+e.message,'error');}Loading.hide();});}
+
+// ============================================================
+//  ACCESS REQUESTS
+//  A system's own admin can't directly grant another system to an
+//  account anymore -- they file a request here instead, and the
+//  OTHER system's own admin approves (picking the role fresh for
+//  their own system) or denies it. Mirrors js/accessrequests.js's
+//  shared module, adapted to this page's own full-page-nav style.
+// ============================================================
+let allAccessRequests = [];
+const AR_HR_ROLE_OPTIONS = ['admin','user','staff','ojt','guest'];
+
+function arStatusBadge(s){const map={pending:'badge-warning',approved:'badge-success',denied:'badge-danger'};return`<span class="badge ${map[s]||'badge-gray'}">${(s||'').toUpperCase()}</span>`;}
+
+async function loadHrAccessRequests(){
+  try{allAccessRequests=await rootDB(()=>HRDB.read('accessRequestsDB',true));}
+  catch(e){Toast.show('Error: '+e.message,'error');allAccessRequests=[];}
+  updateHrAccessRequestBadge();
+  filterHrAccessRequests();
+}
+function updateHrAccessRequestBadge(){
+  const n=allAccessRequests.filter(r=>r.requested_system==='attendance'&&r.status==='pending').length;
+  const badge=document.getElementById('hr-ar-badge');
+  if(badge){badge.style.display=n>0?'':'none';badge.textContent=n;}
+}
+function filterHrAccessRequests(){
+  const status=document.getElementById('ar-hr-status-filter')?.value||'';
+  let rows=allAccessRequests.filter(r=>r.requested_system==='attendance');
+  if(status)rows=rows.filter(r=>r.status===status);
+  rows=rows.slice().sort((a,b)=>(b.requested_at||'').localeCompare(a.requested_at||''));
+  renderHrAccessRequestsTable(rows);
+}
+function renderHrAccessRequestsTable(rows){
+  document.getElementById('ar-hr-tbody').innerHTML=rows.map(r=>`<tr>
+    <td><strong>${r.full_name}</strong><br><span class="mono" style="font-size:11px;color:var(--text3)">${r.username}</span></td>
+    <td>${r.requested_by}<br><span style="font-size:11px;color:var(--text3)">from ${r.home_system}</span></td>
+    <td style="max-width:220px;font-size:12px;color:var(--text2)">${r.note||'—'}</td>
+    <td>${arStatusBadge(r.status)}</td>
+    <td style="font-size:11px;color:var(--text3)">${r.requested_at}</td>
+    <td style="display:flex;gap:4px">
+      ${r.status==='pending'?`
+        <button class="btn btn-success btn-xs" onclick="openApproveHrAccessRequest('${r.id}')">✅ Approve</button>
+        <button class="btn btn-danger btn-xs" onclick="denyHrAccessRequest('${r.id}')">✖ Deny</button>
+      `:(r.resolved_by?`<span style="font-size:11px;color:var(--text3)">by ${r.resolved_by}</span>`:'')}
+    </td>
+  </tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">No requests</td></tr>';
+}
+let approveHrAccessRequestId=null;
+function openApproveHrAccessRequest(id){
+  const r=allAccessRequests.find(x=>x.id===id);if(!r)return;
+  approveHrAccessRequestId=id;
+  document.getElementById('ar-hr-approve-desc').textContent=`Grant ${r.full_name} (${r.username}) access to HR Management?`;
+  document.getElementById('ar-hr-approve-role').value=AR_HR_ROLE_OPTIONS.includes(r.requested_role)?r.requested_role:'staff';
+  Modal.open('ar-hr-approve-modal');
+}
+async function confirmApproveHrAccessRequest(){
+  const r=allAccessRequests.find(x=>x.id===approveHrAccessRequestId);if(!r)return;
+  const role=document.getElementById('ar-hr-approve-role').value;
+  Loading.show('Approving...');
+  try{
+    await rootDB(async()=>{
+      const accounts=await HRDB.read('accountsDB',true);
+      const acct=accounts.find(a=>a.username===r.username);
+      if(!acct)throw new Error('That account no longer exists.');
+      const systems=String(acct.assigned_system||'').split(',').map(s=>s.trim()).filter(Boolean);
+      if(!systems.includes('attendance'))systems.push('attendance');
+      const overrides={};
+      String(acct.system_roles||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(pair=>{const[sys,ro]=pair.split(':').map(s=>s.trim());if(sys&&ro)overrides[sys]=ro;});
+      overrides.attendance=role;
+      const systemRolesStr=Object.entries(overrides).map(([s,ro])=>`${s}:${ro}`).join(',');
+      await HRDB.update('accountsDB',row=>row.username===r.username,{assigned_system:systems.join(','),system_roles:systemRolesStr});
+      await HRDB.update('accessRequestsDB',row=>row.id===r.id,{status:'approved',resolved_by:getSession().username,resolved_at:localDateStr()});
+    });
+    Toast.show('Access granted ✅','success');
+    Modal.close('ar-hr-approve-modal');
+    await loadHrAccessRequests();
+  }catch(e){Toast.show('Error: '+e.message,'error');}
+  Loading.hide();
+}
+function denyHrAccessRequest(id){
+  Modal.confirm('Deny this access request?',async()=>{
+    Loading.show();
+    try{await rootDB(()=>HRDB.update('accessRequestsDB',r=>r.id===id,{status:'denied',resolved_by:getSession().username,resolved_at:localDateStr()}));Toast.show('Request denied','success');await loadHrAccessRequests();}
+    catch(e){Toast.show('Error: '+e.message,'error');}
+    Loading.hide();
+  });
+}
+let hrRequestForUsername=null,hrRequestForFullName=null;
+function openHrRequestAccess(username,fullName){
+  hrRequestForUsername=username;hrRequestForFullName=fullName;
+  document.getElementById('ar-hr-request-desc').textContent=`Ask another system's admin to let ${fullName} (${username}) access their system too.`;
+  document.getElementById('ar-hr-request-note').value='';
+  Modal.open('ar-hr-request-modal');
+}
+async function submitHrAccessRequest(){
+  const targetSystem=document.getElementById('ar-hr-request-system').value;
+  const note=document.getElementById('ar-hr-request-note').value.trim();
+  Loading.show('Sending request...');
+  try{
+    await rootDB(async()=>{
+      const existing=await HRDB.read('accessRequestsDB',true);
+      const dup=existing.find(r=>r.username===hrRequestForUsername&&r.requested_system===targetSystem&&r.status==='pending');
+      if(dup)throw new Error('There is already a pending request for that account/system.');
+      await HRDB.insert('accessRequestsDB',{id:HRDB.nextId(existing,'id','AR'),username:hrRequestForUsername,full_name:hrRequestForFullName,home_system:'attendance',requested_system:targetSystem,requested_role:'',note,status:'pending',requested_by:getSession().username,requested_at:localDateStr(),resolved_by:'',resolved_at:'',resolved_note:''});
+    });
+    Toast.show('Access request sent ✅','success');
+    Modal.close('ar-hr-request-modal');
+  }catch(e){Toast.show('Error: '+e.message,'error');}
+  Loading.hide();
+}
 
 // ============================================================
 //  13TH MONTH & BONUS

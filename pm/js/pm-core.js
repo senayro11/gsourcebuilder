@@ -527,6 +527,7 @@ const UI = (() => {
       html += `<div class="nav-group">
         <div class="nav-group-label">System</div>
         <div class="nav-item" onclick="openUserMgmt&&openUserMgmt()"><span class="nav-icon">👥</span>User Management</div>
+        <div class="nav-item" onclick="openAccessRequests&&openAccessRequests()"><span class="nav-icon">🔑</span>Access Requests <span id="ar-badge" class="badge badge-danger" style="display:none;margin-left:4px"></span></div>
       </div>`;
     }
 
