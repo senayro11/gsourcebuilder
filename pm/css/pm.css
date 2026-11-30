@@ -587,6 +587,10 @@ input[type="checkbox"] { width: 16px; padding: 0; background: none; border: none
   background: rgba(255,255,255,0.32); border-radius: 6px 0 0 6px;
 }
 .gantt-bar span { position: relative; z-index: 1; }
+.gantt-milestone-mark {
+  position: absolute; top: 50%; transform: translate(-50%, -50%);
+  font-size: 16px; cursor: pointer; line-height: 1;
+}
 .gantt-empty { padding: 40px 20px; text-align: center; color: var(--text3); }
 .gantt-phase-header {
   padding: 10px 0 6px; margin-top: 6px;

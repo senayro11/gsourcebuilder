@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Project Management — Enterprise</title>
-  <link rel="stylesheet" href="css/pm.css?v=20261130b">
+  <link rel="stylesheet" href="css/pm.css?v=20261130c">
   <script>
     // Applied before first paint so a saved theme preference doesn't
     // flash the wrong theme first -- default (no saved value) is dark,
@@ -96,6 +96,7 @@
         </div>
         <button class="btn btn-ghost btn-sm" onclick="clearGanttDateFilter()">✕ Clear</button>
         <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportGanttCsv()">⬇️ Export CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="openAddMilestone()" data-perm="create">🚩 Add Milestone</button>
         <button class="btn btn-primary" style="height:37px;padding:0 20px" onclick="openAddTask()" data-perm="create">+ Add Task</button>
       </div>
       <div class="card">
@@ -308,6 +309,24 @@
   </div>
 </div>
 
+<!-- Add/Edit Milestone Modal -->
+<div class="modal-backdrop" id="milestone-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="milestone-modal-title">🚩 Add Milestone</span>
+      <button class="modal-close" onclick="UI.closeModal('milestone-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Project *</label><select id="mf-project"></select></div>
+    <div class="form-group"><label>Title *</label><input type="text" id="mf-title" placeholder="e.g. Client Sign-off"></div>
+    <div class="form-group"><label>Date *</label><input type="date" id="mf-date"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('milestone-modal')">Cancel</button>
+      <button class="btn btn-danger" id="milestone-delete-btn" style="display:none;margin-right:auto" onclick="deleteMilestone()">Delete</button>
+      <button class="btn btn-primary" onclick="saveMilestone()">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add Cost Entry Modal -->
 <div class="modal-backdrop" id="cost-modal">
   <div class="modal">
@@ -369,7 +388,7 @@ Auth.applyUIPermissions(user, 'pm');
 UserMgmt.init(user, 'pm');
 AccessRequests.init(user, 'pm');
 
-let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], allProjectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
+let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectMilestones=[], projectCosts=[], allProjectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null, editMilestoneId=null;
 let pmAssignableUsers = null; // lazy-loaded list of non-admin accounts that can see PM
 let includeClosedProjects = false; // Gantt/Cost/Task Tracker project pickers hide Completed & Cancelled projects by default
 
@@ -486,11 +505,12 @@ function projStatusBadge(s) {
 async function loadAll() {
   UI.loading(true, 'Loading projects...');
   try {
-    [allProjects, allProjectCosts, projectTasks, allPhases] = await Promise.all([
+    [allProjects, allProjectCosts, projectTasks, allPhases, projectMilestones] = await Promise.all([
       DB.read('projectsDB', true),
       DB.read('projectCostsDB', true),
       DB.read('projectTasksDB', true),
-      DB.read('projectPhasesDB', true)
+      DB.read('projectPhasesDB', true),
+      DB.read('projectMilestonesDB', true)
     ]);
     allProjects.sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''));
     visibleProjects = computeVisibleProjects();
@@ -540,7 +560,29 @@ function renderDashboardWidgets() {
   const totalActual = visibleProjects.reduce((s,p)=>s+projectActualCost(p.id),0);
   const statusOrder = ['planning','ongoing','onhold','completed','cancelled'];
   const statusLabels = { planning:'Planning', ongoing:'Ongoing', onhold:'On Hold', completed:'Completed', cancelled:'Cancelled' };
+  const in30Days = addDaysStr(todayStr(), 30);
+  const upcomingMilestones = projectMilestones.filter(m => visibleIds.includes(m.project_id) && m.date >= todayStr() && m.date <= in30Days)
+    .sort((a,b) => (a.date||'').localeCompare(b.date||''));
+  // Workload: how many still-open tasks each name in "Assigned To" is
+  // carrying right now, and how many of those are overdue -- built from
+  // the same free-text field already used everywhere else in PM (no
+  // separate user picker to keep in sync).
+  const workload = {};
+  visibleTasks.filter(t => t.status !== 'completed' && (t.assigned_to||'').trim()).forEach(t => {
+    const name = t.assigned_to.trim();
+    if (!workload[name]) workload[name] = { active: 0, overdue: 0 };
+    workload[name].active++;
+    if (isTaskOverdue(t)) workload[name].overdue++;
+  });
+  const workloadRows = Object.entries(workload).sort((a,b) => b[1].active - a[1].active);
 
+  function milestoneLine(m) {
+    const proj = allProjects.find(p=>p.id===m.project_id);
+    return `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="editMilestone('${m.id}')">
+      <span>🚩 ${escapeHtml(m.title)}${proj ? ` <small style="color:var(--text3)">— ${proj.name}</small>` : ''}</span>
+      <small style="color:var(--text3);white-space:nowrap">${UI.dateStr(m.date)}</small>
+    </div>`;
+  }
   function taskLine(t) {
     const proj = allProjects.find(p=>p.id===t.project_id);
     return `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="editTask('${t.id}')">
@@ -576,6 +618,17 @@ function renderDashboardWidgets() {
         const count = visibleProjects.filter(p=>p.status===s).length;
         return `<div style="display:flex;justify-content:space-between;padding:4px 0">${projStatusBadge(s)}<span>${count}</span></div>`;
       }).join('')}
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px">🚩 Upcoming Milestones (30 days)</div>
+      ${upcomingMilestones.length ? upcomingMilestones.slice(0,6).map(milestoneLine).join('') : emptyLine('No milestones coming up.')}
+    </div>
+    <div class="card">
+      <div class="card-title" style="margin-bottom:8px">👥 Workload (active tasks per person)</div>
+      ${workloadRows.length ? workloadRows.slice(0,8).map(([name,w]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">
+        <span>${escapeHtml(name)}</span>
+        <span>${w.active} active${w.overdue ? ` <span style="color:var(--danger)">(${w.overdue} overdue)</span>` : ''}</span>
+      </div>`).join('') : emptyLine('No tasks assigned to anyone yet.')}
     </div>
     <div class="card" style="grid-column:1/-1">
       <div class="card-title" style="margin-bottom:8px">✅ My Tasks</div>
@@ -714,6 +767,68 @@ function populateProjectSelects() {
   }
 }
 
+// ---- Milestones (flagged dates on a project's Gantt timeline) ----
+function openAddMilestone() {
+  if (!ganttProjectId) { UI.toast('Select a project first','warning'); return; }
+  editMilestoneId = null;
+  document.getElementById('mf-project').innerHTML = visibleProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
+  document.getElementById('mf-project').value = ganttProjectId;
+  document.getElementById('mf-title').value = '';
+  document.getElementById('mf-date').value = '';
+  document.getElementById('milestone-modal-title').textContent = '🚩 Add Milestone';
+  document.getElementById('milestone-delete-btn').style.display = 'none';
+  UI.openModal('milestone-modal');
+}
+function editMilestone(id) {
+  const m = projectMilestones.find(x=>x.id===id); if (!m) return;
+  editMilestoneId = id;
+  document.getElementById('mf-project').innerHTML = visibleProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
+  document.getElementById('mf-project').value = m.project_id;
+  document.getElementById('mf-title').value = m.title;
+  document.getElementById('mf-date').value = m.date;
+  document.getElementById('milestone-modal-title').textContent = '✏️ Edit Milestone';
+  document.getElementById('milestone-delete-btn').style.display = '';
+  UI.openModal('milestone-modal');
+}
+async function saveMilestone() {
+  const projectId = document.getElementById('mf-project').value;
+  const title = document.getElementById('mf-title').value.trim();
+  const date = document.getElementById('mf-date').value;
+  if (!projectId || !title || !date) { UI.toast('Fill in the required fields','warning'); return; }
+  UI.loading(true,'Saving...');
+  try {
+    const data = { project_id: projectId, title, date };
+    if (editMilestoneId) {
+      await DB.update('projectMilestonesDB', r=>r.id===editMilestoneId, data);
+      UI.toast('Updated ✅','success');
+    } else {
+      const all = await DB.read('projectMilestonesDB', true);
+      await DB.insert('projectMilestonesDB', { id: DB.nextId(all,'id','MS'), ...data });
+      UI.toast('Added ✅','success');
+    }
+    UI.closeModal('milestone-modal');
+    projectMilestones = await DB.read('projectMilestonesDB', true);
+    if (document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
+    if (document.getElementById('tab-dashboard').classList.contains('active')) renderDashboardWidgets();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteMilestone() {
+  if (!editMilestoneId) return;
+  UI.confirm('Delete this milestone?', async () => {
+    UI.loading(true);
+    try {
+      await DB.remove('projectMilestonesDB', r=>r.id===editMilestoneId);
+      UI.toast('Deleted','success');
+      UI.closeModal('milestone-modal');
+      projectMilestones = await DB.read('projectMilestonesDB', true);
+      if (document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
+      if (document.getElementById('tab-dashboard').classList.contains('active')) renderDashboardWidgets();
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
 // ---- Gantt Chart ----
 // projectTasks/allPhases hold ALL rows (every project), loaded fresh
 // whenever either the Gantt or Task Tracker tab is opened -- both are
@@ -721,9 +836,10 @@ function populateProjectSelects() {
 // task edited/deleted from one place is immediately consistent in the
 // other (see refreshTaskViews()).
 async function loadTasksAndPhases() {
-  [projectTasks, allPhases] = await Promise.all([
+  [projectTasks, allPhases, projectMilestones] = await Promise.all([
     DB.read('projectTasksDB', true),
-    DB.read('projectPhasesDB', true)
+    DB.read('projectPhasesDB', true),
+    DB.read('projectMilestonesDB', true)
   ]);
 }
 
@@ -971,6 +1087,26 @@ function renderGantt() {
     </div>`;
   }
 
+  // Milestones are flagged DATES, not tasks with a duration -- drawn as a
+  // dedicated row of diamond markers using the exact same %-of-span math
+  // as the task bars, so a marker lines up with the real calendar date
+  // under it instead of an evenly-spaced guess.
+  function milestonesRowHtml() {
+    const ms = projectMilestones.filter(m => m.project_id === ganttProjectId);
+    if (!ms.length) return '';
+    const marks = ms.map(m => {
+      const t = new Date(m.date).getTime();
+      if (isNaN(t) || t < rangeStart || t > rangeEnd) return '';
+      const leftPct = ((t - rangeStart) / span) * 100;
+      const overdue = m.date < todayStr();
+      return `<div class="gantt-milestone-mark" style="left:${leftPct}%;opacity:${overdue?0.45:1}" onclick="editMilestone('${m.id}')" title="${escapeHtml(m.title)} — ${UI.dateStr(m.date)}">🚩</div>`;
+    }).join('');
+    return `<div class="gantt-row">
+      <div class="gantt-row-label"><span class="gantt-row-name">🚩 Milestones</span></div>
+      <div class="gantt-row-track" style="${ganttTrackWidthStyle}">${marks}</div>
+    </div>`;
+  }
+
   // Group tasks under their phase's title row (e.g. "Phase 1: Planning"),
   // in phase sort order, with unphased tasks (or tasks whose phase was
   // deleted) collected under a trailing "No Phase" group. If the project
@@ -978,7 +1114,7 @@ function renderGantt() {
   const phases = allPhases.filter(p => p.project_id === ganttProjectId)
     .sort((a,b) => (parseInt(a.sort_order)||0) - (parseInt(b.sort_order)||0));
 
-  let body = '';
+  let body = milestonesRowHtml();
   if (phases.length) {
     phases.forEach(ph => {
       const phaseTasks = tasks.filter(t => t.phase_id === ph.id);
