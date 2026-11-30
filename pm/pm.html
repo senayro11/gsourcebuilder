@@ -220,7 +220,7 @@
     <div class="form-group">
       <label>Progress (%)</label>
       <div id="pf-progress-display" style="padding:9px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-weight:600">0%</div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Awtomatikong kinukuha ito bilang average ng Progress % ng mga task sa Task Tracker ng project na ito -- i-edit ang mga task para baguhin ito.</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px">ℹ️ Automatically computed as the average Progress % of this project's tasks in the Task Tracker -- edit the tasks to change it.</div>
     </div>
     <div class="form-group" id="pf-assigned-group" data-role="admin,superadmin">
       <label>Share this project only with:</label>
@@ -559,11 +559,11 @@ function renderDashboardWidgets() {
   el.innerHTML = `
     <div class="card">
       <div class="card-title" style="margin-bottom:8px">📅 Upcoming Deadlines (7 days)</div>
-      ${upcoming.length ? upcoming.slice(0,6).map(taskLine).join('') : emptyLine('Walang task na malapit nang mag-due 🎉')}
+      ${upcoming.length ? upcoming.slice(0,6).map(taskLine).join('') : emptyLine('No tasks due soon 🎉')}
     </div>
     <div class="card">
       <div class="card-title" style="margin-bottom:8px;color:var(--danger)">⚠️ Overdue</div>
-      ${(overdueTasks.length + overdueProjects.length) ? [...overdueProjects.map(projectLine), ...overdueTasks.map(taskLine)].slice(0,6).join('') : emptyLine('Wala namang overdue ✅')}
+      ${(overdueTasks.length + overdueProjects.length) ? [...overdueProjects.map(projectLine), ...overdueTasks.map(taskLine)].slice(0,6).join('') : emptyLine('Nothing overdue ✅')}
     </div>
     <div class="card">
       <div class="card-title" style="margin-bottom:12px">💰 Budget Overview</div>
@@ -579,7 +579,7 @@ function renderDashboardWidgets() {
     </div>
     <div class="card" style="grid-column:1/-1">
       <div class="card-title" style="margin-bottom:8px">✅ My Tasks</div>
-      ${myTasks.length ? myTasks.slice(0,8).map(taskLine).join('') : emptyLine('Walang task na naka-assign sa iyo sa ngayon.')}
+      ${myTasks.length ? myTasks.slice(0,8).map(taskLine).join('') : emptyLine('No tasks assigned to you right now.')}
     </div>`;
 }
 
@@ -1304,7 +1304,7 @@ async function saveTask() {
     UI.loading(false);
   }
   if (newStatus !== 'not_started' && blocked) {
-    UI.confirm(`May prerequisite task pa na hindi Completed: ${escapeHtml(blockedByNames({depends_on:dependsOn}).join(', '))}. Ituloy pa rin?`, doSave);
+    UI.confirm(`This task still depends on something not yet Completed: ${escapeHtml(blockedByNames({depends_on:dependsOn}).join(', '))}. Continue anyway?`, doSave);
   } else {
     await doSave();
   }
