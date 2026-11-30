@@ -10,5 +10,4 @@ melaniepos|240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9|admi
 hradmin|240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9|admin|attendance|Melanie gupong|hradmin@company.com|active|2026-07-28|EMP007|
 hrstaff|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance,pm|Red Matienzo|redf@gmail.com|active|2026-07-28|EMP001|pm:user
 maria|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance|Maria|maria.hr@company.com|active|2026-07-28|EMP002|
-anag|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance|Ana Garcia|anag@company.com|active|2026-07-28|EMP004|
 diamondhotel|6b93ccba414ac1d0ae1e77f3fac560c748a6701ed6946735a49d463351518e16|guest|pm,attendance,preventive|Diamond hotel|dhp@gmail.com|active|2026-11-29||
