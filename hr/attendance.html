@@ -1418,7 +1418,7 @@
     </div>
     <div class="modal-body">
       <div class="form-row">
-        <div class="form-group"><label>Username *</label><input type="text" id="uf-username" placeholder="lowercase, no spaces"></div>
+        <div class="form-group"><label>Username *</label><input type="text" id="uf-username" placeholder="lowercase, no spaces"><div id="uf-username-warn" style="display:none;font-size:11px;color:var(--text3);margin-top:4px">⚠️ Renaming won't update other places that stored the OLD username (e.g. a PM project's "Share with" list) -- re-check those after saving.</div></div>
         <div class="form-group"><label>Full Name *</label><input type="text" id="uf-fullname"></div>
       </div>
       <div class="form-group"><label>Email</label><input type="email" id="uf-email"></div>
@@ -1764,7 +1764,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   startClock('topbar-clock');
   loadSidebarLogo();
   await applyAccessRestrictions(session);
-  if (!isEssSession(session)) loadHrAccessRequests();
+  if (!isEssSession(session)) updateHrAccessRequestBadgeRaw();
   const isSuperAdmin = session.role === 'superadmin';
   const showSwitcher = isSuperAdmin || sessionSystems.length > 1;
   if (showSwitcher) {
@@ -4104,8 +4104,8 @@ function renderUserStats(){const roles=['admin','user','staff','ojt','guest'];do
 function filterUsers(){const q=(document.getElementById('user-search')?.value||'').toLowerCase();const role=document.getElementById('user-role-filter')?.value||'';let rows=allUsers;if(q)rows=rows.filter(u=>u.username.toLowerCase().includes(q)||u.full_name.toLowerCase().includes(q));if(role)rows=rows.filter(u=>roleForAttendance(u)===role);renderUserTable(rows,1);}
 function renderUserTable(rows,page){const paged=paginate(rows,page,getPerPage('user-pagination',10));document.getElementById('user-tbody').innerHTML=paged.rows.map(u=>{const emp=allEmployees.find(e=>e.id===u.employee_id);return`<tr><td class="mono">${u.username}</td><td>${u.full_name}</td><td>${Fmt.roleBadge(roleForAttendance(u))}</td><td>${emp?emp.name+'<br><small class="text-muted">'+emp.employee_id+'</small>':'<span style="color:var(--text3)">—</span>'}</td><td>${Fmt.statusBadge(u.status)}</td><td><div style="display:flex;gap:4px"><button class="btn btn-ghost btn-xs" onclick="editUser('${u.username}')">✏️</button><button class="btn btn-${u.status==='active'?'warning':'success'} btn-xs" onclick="toggleUser('${u.username}')">${u.status==='active'?'🔒':'🔓'}</button><button class="btn btn-danger btn-xs" onclick="deleteUser('${u.username}')">🗑</button></div></td></tr>`;}).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:32px">No users</td></tr>';renderPager('user-pagination',paged,p=>renderUserTable(rows,p));}
 
-async function openAddUser(){editUserId=null;['uf-username','uf-fullname','uf-email','uf-password','uf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('uf-role').value='staff';document.getElementById('uf-status').value='active';document.getElementById('uf-username').disabled=false;document.getElementById('uf-pw-label').textContent='Password *';document.getElementById('uf-pw-note').style.display='none';document.getElementById('uf-request-access-wrap').style.display='none';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}">${e.name} (${e.employee_id})</option>`).join('');document.getElementById('user-modal-title').textContent='+ Add User';Modal.open('user-modal');}
-function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=true;document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=roleForAttendance(u);document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';document.getElementById('uf-request-access-wrap').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
+async function openAddUser(){editUserId=null;['uf-username','uf-fullname','uf-email','uf-password','uf-password2'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('uf-role').value='staff';document.getElementById('uf-status').value='active';document.getElementById('uf-username').disabled=false;document.getElementById('uf-username-warn').style.display='none';document.getElementById('uf-pw-label').textContent='Password *';document.getElementById('uf-pw-note').style.display='none';document.getElementById('uf-request-access-wrap').style.display='none';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}">${e.name} (${e.employee_id})</option>`).join('');document.getElementById('user-modal-title').textContent='+ Add User';Modal.open('user-modal');}
+function editUser(username){const u=allUsers.find(x=>x.username===username);if(!u)return;editUserId=username;const canRename=getSession().role==='superadmin';document.getElementById('uf-username').value=u.username;document.getElementById('uf-username').disabled=!canRename;document.getElementById('uf-username-warn').style.display=canRename?'':'none';document.getElementById('uf-fullname').value=u.full_name;document.getElementById('uf-email').value=u.email||'';document.getElementById('uf-role').value=roleForAttendance(u);document.getElementById('uf-status').value=u.status;document.getElementById('uf-password').value='';document.getElementById('uf-password2').value='';document.getElementById('uf-pw-label').textContent='Password (optional)';document.getElementById('uf-pw-note').style.display='';document.getElementById('uf-request-access-wrap').style.display='';const empLink=document.getElementById('uf-emp-link');empLink.innerHTML='<option value="">None</option>'+(allEmployees||[]).filter(e=>e.status==='active').map(e=>`<option value="${e.id}" ${e.id===u.employee_id?'selected':''}>${e.name}</option>`).join('');document.getElementById('user-modal-title').textContent='✏️ Edit User';Modal.open('user-modal');}
 function requestAccessForEditingHr(){const u=allUsers.find(x=>x.username===editUserId);if(!u)return;openHrRequestAccess(u.username,u.full_name);}
 async function saveUser(){
   const username=document.getElementById('uf-username').value.trim().toLowerCase(),fullName=document.getElementById('uf-fullname').value.trim(),role=document.getElementById('uf-role').value,pw=document.getElementById('uf-password').value,pw2=document.getElementById('uf-password2').value,status=document.getElementById('uf-status').value;
@@ -4131,6 +4131,10 @@ async function saveUser(){
         const systemRolesStr=Object.entries(overrides).map(([s,ro])=>`${s}:${ro}`).join(',');
         const updates={full_name:fullName,email:document.getElementById('uf-email').value,status,employee_id:empId,system_roles:systemRolesStr};
         if(hashed)updates.password_hash=hashed;
+        if(getSession().role==='superadmin'&&username!==editUserId){
+          if(all.find(u=>u.username===username)){Toast.show('Username already exists!','error');throw new Error('__handled__');}
+          updates.username=username;
+        }
         await HRDB.update('accountsDB',r=>r.username===editUserId,updates);
         Toast.show('User updated ✅','success');
       }else{
@@ -4169,6 +4173,30 @@ function updateHrAccessRequestBadge(){
   const n=allAccessRequests.filter(r=>r.requested_system==='attendance'&&r.status==='pending').length;
   const badge=document.getElementById('hr-ar-badge');
   if(badge){badge.style.display=n>0?'':'none';badge.textContent=n;}
+}
+// Raw GitHub Contents API fetch, independent of GITHUB_CONFIG.dbPath --
+// used ONLY for the unawaited badge-count prefetch at page init.
+// rootDB() mutates that single shared global and restores it in a
+// `finally` once its own read resolves; left unawaited (deliberately, so
+// the badge doesn't block page load) it can still be "in flight" with
+// the global pointed at 'db' at the exact moment this page's OWN
+// very-next HRDB call (e.g. loadDashboard() reading employeesDB) runs,
+// silently misdirecting it to the root db/ folder instead of hr/db. A
+// plain fetch here never touches that global, so it's safe unawaited.
+async function updateHrAccessRequestBadgeRaw(){
+  try{
+    const {owner,repo,branch,token}=GITHUB_CONFIG;
+    const url=`https://api.github.com/repos/${owner}/${repo}/contents/db/accessRequestsDB.txt?ref=${branch}`;
+    const res=await fetch(url,{headers:{'Authorization':`token ${token}`,'Accept':'application/vnd.github.v3.raw'},cache:'no-store'});
+    if(!res.ok)return;
+    const lines=(await res.text()).trim().split('\n');
+    if(lines.length<1)return;
+    const headers=lines[0].split('|');
+    const rows=lines.slice(1).filter(l=>l.trim()).map(line=>{const vals=line.split('|');const obj={};headers.forEach((h,i)=>{obj[h.trim()]=(vals[i]||'').trim();});return obj;});
+    const n=rows.filter(r=>r.requested_system==='attendance'&&r.status==='pending').length;
+    const badge=document.getElementById('hr-ar-badge');
+    if(badge){badge.style.display=n>0?'':'none';badge.textContent=n;}
+  }catch(e){ /* leave badge hidden */ }
 }
 function filterHrAccessRequests(){
   const status=document.getElementById('ar-hr-status-filter')?.value||'';
