@@ -276,6 +276,14 @@
         </select>
       </div>
     </div>
+    <div class="form-group" id="tf-comments-wrap" style="display:none">
+      <label>Comments</label>
+      <div id="tf-comments-list" style="max-height:160px;overflow-y:auto;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="tf-new-comment" placeholder="Add a comment..." style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addTaskComment();}">
+        <button class="btn btn-ghost btn-sm" onclick="addTaskComment()">Post</button>
+      </div>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('task-modal')">Cancel</button>
       <button class="btn btn-danger" id="task-delete-btn" style="display:none;margin-right:auto" onclick="deleteTask()">Delete</button>
@@ -1123,6 +1131,7 @@ function openAddTask(presetProjectId) {
   document.getElementById('tf-priority').value = 'medium';
   document.getElementById('task-modal-title').textContent = '+ Add Task';
   document.getElementById('task-delete-btn').style.display = 'none';
+  document.getElementById('tf-comments-wrap').style.display = 'none';
   UI.openModal('task-modal');
 }
 function editTask(id) {
@@ -1139,6 +1148,8 @@ function editTask(id) {
   document.getElementById('tf-priority').value = t.priority || 'medium';
   document.getElementById('task-modal-title').textContent = '✏️ Edit Task';
   document.getElementById('task-delete-btn').style.display = '';
+  document.getElementById('tf-comments-wrap').style.display = '';
+  loadTaskComments(id);
   UI.openModal('task-modal');
 }
 async function saveTask() {
@@ -1207,6 +1218,44 @@ function deleteTaskById(id) {
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
+}
+
+// ---- Task Comments (simple activity log per task) ----
+let taskComments = [];
+function escapeHtml(s) {
+  return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function loadTaskComments(taskId) {
+  const list = document.getElementById('tf-comments-list');
+  list.innerHTML = '<div style="color:var(--text3);font-size:12px">Loading...</div>';
+  try {
+    const all = await DB.read('taskCommentsDB', true);
+    taskComments = all.filter(c => c.task_id === taskId).sort((a,b) => (a.created_at||'').localeCompare(b.created_at||''));
+    renderTaskComments();
+  } catch(e) { list.innerHTML = '<div style="color:var(--text3);font-size:12px">Could not load comments.</div>'; }
+}
+function renderTaskComments() {
+  const list = document.getElementById('tf-comments-list');
+  list.innerHTML = taskComments.length
+    ? taskComments.map(c => `<div style="padding:6px 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:12px;color:var(--text3)"><strong>${escapeHtml(c.author)}</strong> · ${UI.dateTimeStr(c.created_at)}</div>
+        <div>${escapeHtml(c.comment)}</div>
+      </div>`).join('')
+    : '<div style="color:var(--text3);font-size:12px">No comments yet.</div>';
+}
+async function addTaskComment() {
+  if (!editTaskId) return;
+  const input = document.getElementById('tf-new-comment');
+  const text = input.value.trim();
+  if (!text) return;
+  try {
+    const all = await DB.read('taskCommentsDB', true);
+    const row = { id: DB.nextId(all,'id','CMT'), task_id: editTaskId, author: user.full_name || user.username, comment: text, created_at: new Date().toISOString() };
+    await DB.insert('taskCommentsDB', row);
+    taskComments.push(row);
+    renderTaskComments();
+    input.value = '';
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
 }
 
 // ---- Project Cost ----
