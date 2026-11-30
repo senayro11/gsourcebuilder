@@ -28,11 +28,6 @@
     .input-wrap { position:relative; }
     .input-wrap input { padding-left:40px; }
     .input-wrap .input-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text3); }
-    .demo-accounts { margin-top:16px; background:var(--surface2); border-radius:8px; padding:12px; }
-    .demo-accounts p { font-size:11px; color:var(--text3); margin-bottom:8px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
-    .demo-row { display:flex; gap:6px; flex-wrap:wrap; }
-    .demo-chip { background:var(--border); color:var(--text2); font-size:11px; padding:3px 8px; border-radius:4px; cursor:pointer; font-family:var(--mono); }
-    .demo-chip:hover { background:var(--accent); color:white; }
     .loading-screen { position:fixed; inset:0; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; z-index:999; }
     .loading-screen .spinner { width:36px; height:36px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; }
     @keyframes spin { to { transform:rotate(360deg); } }
@@ -73,16 +68,6 @@
     <button class="btn btn-primary w-full" onclick="doLogin()" id="login-btn">🚀 Login</button>
     <div id="login-error" style="display:none;margin-top:12px;padding:10px 14px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;color:#f87171;font-size:13px"></div>
 
-    <div class="demo-accounts">
-      <p>Demo accounts (password: admin123)</p>
-      <div class="demo-row">
-        <span class="demo-chip" onclick="fillDemo('superadmin','admin123')">superadmin</span>
-        <span class="demo-chip" onclick="fillDemo('admin_pos','admin123')">admin_pos</span>
-        <span class="demo-chip" onclick="fillDemo('staff01','admin123')">staff01</span>
-        <span class="demo-chip" onclick="fillDemo('ojt01','admin123')">ojt01</span>
-        <span class="demo-chip" onclick="fillDemo('guest01','admin123')">guest01</span>
-      </div>
-    </div>
   </div>
   <div class="login-footer">Enterprise System v1.0 &bull; Powered by GitHub Pages</div>
 </div>
@@ -159,11 +144,6 @@ function showError(msg) {
   const el = document.getElementById('login-error');
   el.textContent = msg;
   el.style.display = 'block';
-}
-
-function fillDemo(u, p) {
-  document.getElementById('username').value = u;
-  document.getElementById('password').value = p;
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
