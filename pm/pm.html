@@ -84,6 +84,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px">
         <select id="gantt-project" style="width:240px" onchange="loadGantt()"></select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);margin-bottom:8px;cursor:pointer"><input type="checkbox" class="pm-show-closed-toggle" onchange="toggleIncludeClosedProjects(this.checked)"> Show completed/cancelled projects</label>
         <div class="form-group" style="margin-bottom:0">
           <label>Display From</label>
           <input type="date" id="gantt-filter-from" onchange="renderGantt()">
@@ -113,6 +114,7 @@
             <label>Project</label>
             <select id="tt-filter-project" onchange="loadTaskTracker()"><option value="">All Projects</option></select>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);cursor:pointer"><input type="checkbox" class="pm-show-closed-toggle" onchange="toggleIncludeClosedProjects(this.checked)"> Show completed/cancelled projects</label>
           <div class="form-group" style="margin-bottom:0">
             <label>Status</label>
             <select id="tt-filter-status" onchange="loadTaskTracker()">
@@ -158,6 +160,7 @@
       </div>
       <div class="page-header-row" style="margin-bottom:16px">
         <select id="cost-project" style="min-width:240px" onchange="loadCost()"></select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text3);cursor:pointer"><input type="checkbox" class="pm-show-closed-toggle" onchange="toggleIncludeClosedProjects(this.checked)"> Show completed/cancelled projects</label>
         <button class="btn btn-primary btn-sm" onclick="openAddCost()" data-perm="create">+ Add Cost Entry</button>
       </div>
       <div class="grid-2" style="margin-bottom:20px" id="cost-summary"></div>
@@ -316,6 +319,7 @@ UserMgmt.init(user, 'pm');
 
 let allProjects=[], visibleProjects=[], projectTasks=[], allPhases=[], projectCosts=[], editProjectId=null, editTaskId=null, ganttProjectId=null, costProjectId=null;
 let pmAssignableUsers = null; // lazy-loaded list of non-admin accounts that can see PM
+let includeClosedProjects = false; // Gantt/Cost/Task Tracker project pickers hide Completed & Cancelled projects by default
 
 // Admins/SuperAdmin always see every project. Anyone else only sees a
 // project once an admin ticks them under "Share this project only with".
@@ -323,6 +327,35 @@ function isPmAdmin() { return user.role === 'admin' || user.role === 'superadmin
 function projectAssignedUsers(p) { return String(p.assigned_users || '').split(',').map(s => s.trim()).filter(Boolean); }
 function computeVisibleProjects() {
   return isPmAdmin() ? allProjects : allProjects.filter(p => projectAssignedUsers(p).includes(user.username));
+}
+// The Gantt/Cost/Task-Tracker project pickers default to hiding Completed
+// & Cancelled projects so day-to-day work isn't buried under old ones --
+// each of those tabs has its own "Show completed/cancelled" checkbox that
+// flips this same shared flag. The project directory tab and the Add/Edit
+// Task modal's own project field are unaffected -- editing a task that
+// belongs to a closed project must still work even while this is off.
+function activeProjectPickerList() {
+  return includeClosedProjects ? visibleProjects : visibleProjects.filter(p => p.status !== 'completed' && p.status !== 'cancelled');
+}
+function toggleIncludeClosedProjects(checked) {
+  includeClosedProjects = checked;
+  document.querySelectorAll('.pm-show-closed-toggle').forEach(el => el.checked = checked);
+  populateProjectSelects();
+  if (document.getElementById('tab-tasks').classList.contains('active')) renderTaskTracker();
+}
+// A Completed project is locked against new tasks/costs until an admin
+// reopens it (status back to Ongoing) -- existing entries stay editable.
+function isProjectLocked(projectId) {
+  const p = allProjects.find(x => x.id === projectId);
+  return !!p && p.status === 'completed';
+}
+function reopenProject(id) {
+  UI.confirm('Reopen this project? Its status will go back to Ongoing so new tasks/costs can be added again (e.g. for a callback/rework job).', async () => {
+    UI.loading(true);
+    try { await DB.update('projectsDB', r=>r.id===id, {status:'ongoing'}); UI.toast('Project reopened ✅','success'); await loadAll(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
 }
 
 // Accounts that can be picked in a project's "Share this project only
@@ -403,6 +436,7 @@ function renderProjects(rows, page) {
     <td>${projectAssignedUsers(p).length ? projectAssignedUsers(p).map(u=>`<span class="badge badge-info" style="margin:1px">${(pmAssignableUsers||[]).find(x=>x.username===u)?.full_name || u}</span>`).join(' ') : '<span class="badge badge-gray">Admins only</span>'}</td>
     <td>
       <button class="btn btn-ghost btn-sm" onclick="editProject('${p.id}')" data-perm="edit" title="Edit">✏️</button>
+      ${p.status==='completed' ? `<button class="btn btn-warning btn-sm" onclick="reopenProject('${p.id}')" data-role="admin,superadmin" title="Reopen (e.g. for a callback/rework job)">↩️ Reopen</button>` : ''}
       <button class="btn btn-danger btn-sm" onclick="deleteProject('${p.id}')" data-perm="delete" title="Delete">🗑</button>
     </td>
   </tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text3)">No projects yet</td></tr>';
@@ -484,16 +518,21 @@ function deleteProject(id) {
 }
 
 function populateProjectSelects() {
-  const opts = visibleProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
+  const activeList = activeProjectPickerList();
+  const activeOpts = activeList.map(p => `<option value="${p.id}">${p.name} (${p.client})${p.status==='completed'||p.status==='cancelled'?` — ${projStatusBadge(p.status).replace(/<[^>]+>/g,'')}`:''}</option>`).join('');
+  // tf-project (Add/Edit Task's own project field) always lists every
+  // visible project, closed ones included -- editing a task that belongs
+  // to a Completed project must still show/save its real project.
+  const allOpts = visibleProjects.map(p => `<option value="${p.id}">${p.name} (${p.client})</option>`).join('');
   const g = document.getElementById('gantt-project'), c = document.getElementById('cost-project');
   const tf = document.getElementById('tf-project'), tt = document.getElementById('tt-filter-project');
-  g.innerHTML = opts || '<option value="">No projects yet</option>';
-  c.innerHTML = opts || '<option value="">No projects yet</option>';
-  tf.innerHTML = opts || '<option value="">No projects yet</option>';
-  tt.innerHTML = '<option value="">All Projects</option>' + opts;
-  if (visibleProjects.length) {
-    if (!ganttProjectId || !visibleProjects.find(p=>p.id===ganttProjectId)) ganttProjectId = visibleProjects[0].id;
-    if (!costProjectId || !visibleProjects.find(p=>p.id===costProjectId)) costProjectId = visibleProjects[0].id;
+  g.innerHTML = activeOpts || '<option value="">No active projects</option>';
+  c.innerHTML = activeOpts || '<option value="">No active projects</option>';
+  tf.innerHTML = allOpts || '<option value="">No projects yet</option>';
+  tt.innerHTML = '<option value="">All Projects</option>' + activeOpts;
+  if (activeList.length) {
+    if (!ganttProjectId || !activeList.find(p=>p.id===ganttProjectId)) ganttProjectId = activeList[0].id;
+    if (!costProjectId || !activeList.find(p=>p.id===costProjectId)) costProjectId = activeList[0].id;
     g.value = ganttProjectId; c.value = costProjectId;
   } else {
     ganttProjectId = null; costProjectId = null;
@@ -802,6 +841,7 @@ function renderTaskTracker() {
   const q = document.getElementById('tt-search').value.toLowerCase();
   let rows = projectTasks;
   if (!isPmAdmin()) { const visibleIds = visibleProjects.map(p=>p.id); rows = rows.filter(t => visibleIds.includes(t.project_id)); }
+  if (!includeClosedProjects) { const activeIds = activeProjectPickerList().map(p=>p.id); rows = rows.filter(t => activeIds.includes(t.project_id)); }
   if (projectFilter) rows = rows.filter(t => t.project_id === projectFilter);
   if (statusFilter) rows = rows.filter(t => t.status === statusFilter);
   if (from) rows = rows.filter(t => t.start_date >= from);
@@ -873,6 +913,7 @@ function openAddTask(presetProjectId) {
   if (!visibleProjects.length) { UI.toast('Create a project first','warning'); return; }
   editTaskId = null;
   const projectId = presetProjectId || ganttProjectId || visibleProjects[0].id;
+  if (isProjectLocked(projectId)) { UI.toast('This project is marked Completed. Reopen it first to add new tasks.','warning'); return; }
   document.getElementById('tf-project').value = projectId;
   populatePhaseSelect(projectId, '');
   document.getElementById('tf-name').value = '';
@@ -906,6 +947,7 @@ async function saveTask() {
   const start = document.getElementById('tf-start').value;
   const end = document.getElementById('tf-end').value;
   if (!projectId || !name || !start || !end) { UI.toast('Fill in the required fields','warning'); return; }
+  if (!editTaskId && isProjectLocked(projectId)) { UI.toast('That project is marked Completed. Reopen it first to add new tasks.','warning'); return; }
   let phaseId = document.getElementById('tf-phase').value;
   let newPhaseName = '';
   if (phaseId === '__new__') {
@@ -998,6 +1040,7 @@ function renderCost() {
 }
 function openAddCost() {
   if (!costProjectId) { UI.toast('Select a project first','warning'); return; }
+  if (isProjectLocked(costProjectId)) { UI.toast('This project is marked Completed. Reopen it first to add new cost entries.','warning'); return; }
   document.getElementById('cf-date').value = new Date().toISOString().split('T')[0];
   document.getElementById('cf-cat').value = '';
   document.getElementById('cf-desc').value = '';
