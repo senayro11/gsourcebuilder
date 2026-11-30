@@ -198,6 +198,15 @@ body {
   padding: 28px;
   flex: 1;
   min-height: calc(100vh - var(--navbar-h));
+  /* .app-layout is a flex row, and a flex item's default min-width is
+     "auto" -- it refuses to shrink below its own content's intrinsic
+     width. A wide child here (e.g. .tabs with many tabs, or a wide
+     table) was forcing .main itself past the viewport instead of
+     staying put and letting that child's own overflow-x:auto scroll
+     internally -- the whole page panned/zoomed instead of just that
+     one row. min-width:0 lets this shrink to the space it's actually
+     given, same fix as ".main" itself expects via margin-left. */
+  min-width: 0;
 }
 
 /* ---- Page header ---- */
