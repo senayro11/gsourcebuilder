@@ -5,3 +5,4 @@ AR003|hrstaff|Red Matienzo|attendance|pm|||approved|hradmin|2026-11-30|superadmi
 AR004|hrstaff|Red Matienzo|attendance|pm|||denied|superadmin|2026-11-30|superadmin|2026-11-30|
 AR005|hrstaff|Red Matienzo|attendance|preventive|||pending|superadmin|2026-11-30|||
 AR006|redmat|Red Matienzo|attendance|pm|||pending|superadmin|2026-11-30|||
+AR007|redmat|Red Matienzo|attendance|preventive|||pending|superadmin|2026-11-30|||
