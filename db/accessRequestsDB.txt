@@ -6,3 +6,4 @@ AR004|hrstaff|Red Matienzo|attendance|pm|||denied|superadmin|2026-11-30|superadm
 AR005|hrstaff|Red Matienzo|attendance|preventive|||pending|superadmin|2026-11-30|||
 AR006|redmat|Red Matienzo|attendance|pm|||pending|superadmin|2026-11-30|||
 AR007|redmat|Red Matienzo|attendance|preventive|||pending|superadmin|2026-11-30|||
+AR008|lanie|Melanie gupong|attendance|preventive|||pending|superadmin|2026-11-30|||
