@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Project Management — Enterprise</title>
-  <link rel="stylesheet" href="css/pm.css?v=20261130a">
+  <link rel="stylesheet" href="css/pm.css?v=20261130b">
   <script>
     // Applied before first paint so a saved theme preference doesn't
     // flash the wrong theme first -- default (no saved value) is dark,
@@ -95,7 +95,8 @@
           <input type="date" id="gantt-filter-to" onchange="renderGantt()">
         </div>
         <button class="btn btn-ghost btn-sm" onclick="clearGanttDateFilter()">✕ Clear</button>
-        <button class="btn btn-primary" style="height:37px;padding:0 20px;margin-left:auto" onclick="openAddTask()" data-perm="create">+ Add Task</button>
+        <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="exportGanttCsv()">⬇️ Export CSV</button>
+        <button class="btn btn-primary" style="height:37px;padding:0 20px" onclick="openAddTask()" data-perm="create">+ Add Task</button>
       </div>
       <div class="card">
         <div class="gantt-wrap">
@@ -109,10 +110,12 @@
       <div class="page-header-row" style="margin-bottom:16px">
         <div class="page-header"><h1>✅ Task Tracker</h1></div>
       </div>
-      <div class="page-header-row" style="margin-bottom:16px;justify-content:flex-end">
+      <div class="page-header-row no-print" style="margin-bottom:16px;justify-content:flex-end;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="exportTaskTrackerCsv()">⬇️ Export CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="printTaskTracker()">🖨️ Print / Save PDF</button>
         <button class="btn btn-primary btn-sm" onclick="openAddTask(document.getElementById('tt-filter-project').value)" data-perm="create">+ Add Task</button>
       </div>
-      <div class="card" style="margin-bottom:16px">
+      <div class="card no-print" style="margin-bottom:16px">
         <div class="form-row pm-task-filter-row" style="grid-template-columns:repeat(6,1fr);gap:12px">
           <div class="form-group" style="margin-bottom:0">
             <label>Project</label>
@@ -155,11 +158,11 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Project</th><th>Phase</th><th>Task Name</th><th>Start</th><th>End</th><th>Assigned To</th><th>Status</th><th>Priority</th><th>Progress</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Project</th><th>Phase</th><th>Task Name</th><th>Start</th><th>End</th><th>Assigned To</th><th>Status</th><th>Priority</th><th>Progress</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="tt-tbody"></tbody>
           </table>
         </div>
-        <div id="tt-pagination"></div>
+        <div id="tt-pagination" class="no-print"></div>
       </div>
     </div>
 
@@ -1018,7 +1021,9 @@ function taskPriorityBadge(p) {
   return `<span class="badge ${map[v]||'badge-gray'}">${TASK_PRIORITY_LABELS[v]||v}</span>`;
 }
 
-function renderTaskTracker() {
+// Shared by the on-screen table and the CSV export, so "export" always
+// matches whatever the Task Tracker's own filters are currently showing.
+function getFilteredTasks() {
   const projectFilter = document.getElementById('tt-filter-project').value;
   const statusFilter = document.getElementById('tt-filter-status').value;
   const priorityFilter = document.getElementById('tt-filter-priority').value;
@@ -1034,9 +1039,60 @@ function renderTaskTracker() {
   if (from) rows = rows.filter(t => t.start_date >= from);
   if (to) rows = rows.filter(t => t.start_date <= to);
   if (q) rows = rows.filter(t => (t.task_name||'').toLowerCase().includes(q) || (t.assigned_to||'').toLowerCase().includes(q));
-  rows = rows.slice().sort((a,b) => (a.start_date||'').localeCompare(b.start_date||''));
-  renderTaskTrackerTable(rows, 1);
+  return rows.slice().sort((a,b) => (a.start_date||'').localeCompare(b.start_date||''));
 }
+function renderTaskTracker() {
+  renderTaskTrackerTable(getFilteredTasks(), 1);
+}
+
+// ---- Export (CSV for Excel/Sheets, browser Print for PDF) ----
+// No external library -- a CSV is a plain string Excel/Sheets already
+// open natively, and the browser's own Print dialog ("Save as PDF")
+// covers the PDF case without pulling in a PDF-rendering dependency
+// this app otherwise has none of.
+function csvEscape(v) {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCsv(filename, rows) {
+  const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function taskRowsForExport(tasks) {
+  const header = ['Project','Phase','Task Name','Start','End','Assigned To','Status','Priority','Progress %','Blocked'];
+  const data = tasks.map(t => {
+    const proj = allProjects.find(p=>p.id===t.project_id);
+    const phase = allPhases.find(p=>p.id===t.phase_id);
+    return [
+      proj ? proj.name : t.project_id, phase ? phase.phase_name : '',
+      t.task_name, t.start_date || '', t.end_date || '', t.assigned_to || '',
+      TASK_STATUS_LABELS[t.status] || t.status || '', TASK_PRIORITY_LABELS[t.priority||'medium'],
+      t.progress || 0, isTaskBlocked(t) ? 'Yes' : 'No'
+    ];
+  });
+  return [header, ...data];
+}
+function exportTaskTrackerCsv() {
+  downloadCsv(`task-tracker-${todayStr()}.csv`, taskRowsForExport(getFilteredTasks()));
+}
+function exportGanttCsv() {
+  if (!ganttProjectId) { UI.toast('Select a project first','warning'); return; }
+  const proj = allProjects.find(p=>p.id===ganttProjectId);
+  const tasks = projectTasks.filter(t => t.project_id === ganttProjectId)
+    .sort((a,b) => (parseInt(a.sort_order)||0) - (parseInt(b.sort_order)||0) || (a.start_date||'').localeCompare(b.start_date||''));
+  downloadCsv(`gantt-${(proj?.name||ganttProjectId).replace(/[^a-zA-Z0-9_-]/g,'_')}-${todayStr()}.csv`, taskRowsForExport(tasks));
+}
+// The Task Tracker tab is already the one showing on screen when this
+// button is clicked (every other tab-pane is already display:none) --
+// @media print rules in pm.css hide the sidebar/topbar/filters/action
+// buttons so only a clean table prints. The browser's own print dialog
+// ("Save as PDF") is the PDF export; nothing further to do here.
+function printTaskTracker() { window.print(); }
 
 function renderTaskTrackerTable(rows, page) {
   const paged = UI.paginate(rows, page, 15);
@@ -1056,7 +1112,7 @@ function renderTaskTrackerTable(rows, page) {
         <div class="progress-bar"><div class="progress-bar-fill" style="width:${t.progress||0}%"></div></div>
         <small style="color:var(--text3)">${t.progress||0}%</small>
       </td>
-      <td>
+      <td class="no-print">
         <button class="btn btn-ghost btn-sm" onclick="editTask('${t.id}')" data-perm="edit" title="Edit">✏️</button>
         <button class="btn btn-danger btn-sm" onclick="deleteTaskById('${t.id}')" data-perm="delete" title="Delete">🗑</button>
       </td>
