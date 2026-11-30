@@ -240,7 +240,7 @@
       <span class="modal-title" id="task-modal-title">+ Add Task</span>
       <button class="modal-close" onclick="UI.closeModal('task-modal')">✕</button>
     </div>
-    <div class="form-group"><label>Project *</label><select id="tf-project" onchange="populatePhaseSelect(this.value,'')"></select></div>
+    <div class="form-group"><label>Project *</label><select id="tf-project" onchange="populatePhaseSelect(this.value,'');populateDependsOnSelect(this.value)"></select></div>
     <div class="form-group"><label>Phase</label>
       <select id="tf-phase" onchange="handlePhaseSelectChange()">
         <option value="">No Phase</option>
@@ -274,6 +274,12 @@
           <option value="medium" selected>Medium</option>
           <option value="low">Low</option>
         </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Depends On <small style="color:var(--text3);font-weight:normal">(must be Completed first)</small></label>
+      <div id="tf-depends-list" style="display:flex;flex-direction:column;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:140px;overflow-y:auto">
+        <div style="color:var(--text3);font-size:12px">No other tasks in this project yet</div>
       </div>
     </div>
     <div class="form-group" id="tf-attachments-wrap" style="display:none">
@@ -948,9 +954,11 @@ function renderGantt() {
     }
     const priorityDot = { high:'🔴', medium:'🟡', low:'🟢' }[t.priority || 'medium'];
     const overdueTag = isTaskOverdue(t) ? ' ⚠️' : '';
+    const blocked = isTaskBlocked(t);
+    const blockedTag = blocked ? ' 🔒' : '';
     return `<div class="gantt-row">
-      <div class="gantt-row-label" onclick="editTask('${t.id}')" title="${t.task_name} (${TASK_PRIORITY_LABELS[t.priority||'medium']} priority, ${t.progress||0}%)${isTaskOverdue(t) ? ' -- OVERDUE' : ''}">
-        <span class="gantt-row-name">${priorityDot} ${t.task_name}${overdueTag}</span>
+      <div class="gantt-row-label" onclick="editTask('${t.id}')" title="${t.task_name} (${TASK_PRIORITY_LABELS[t.priority||'medium']} priority, ${t.progress||0}%)${isTaskOverdue(t) ? ' -- OVERDUE' : ''}${blocked ? ' -- BLOCKED by: '+escapeHtml(blockedByNames(t).join(', ')) : ''}">
+        <span class="gantt-row-name">${priorityDot} ${t.task_name}${overdueTag}${blockedTag}</span>
         <span class="gantt-row-progress-wrap">
           <span class="gantt-row-progress-bar"><span class="gantt-row-progress-fill" style="width:${t.progress||0}%"></span></span>
           <span class="gantt-row-progress-text">${t.progress||0}%</span>
@@ -1042,7 +1050,7 @@ function renderTaskTrackerTable(rows, page) {
       <td>${UI.dateStr(t.start_date)}</td>
       <td>${UI.dateStr(t.end_date)}${isTaskOverdue(t) ? ' <span class="badge badge-danger" title="Past its end date and not yet Completed">⚠️ Overdue</span>' : ''}</td>
       <td>${t.assigned_to || '—'}</td>
-      <td>${taskStatusBadge(t.status)}</td>
+      <td>${taskStatusBadge(t.status)}${isTaskBlocked(t) ? ` <span class="badge badge-gray" title="Waiting on: ${escapeHtml(blockedByNames(t).join(', '))}">🔒 Blocked</span>` : ''}</td>
       <td>${taskPriorityBadge(t.priority)}</td>
       <td style="min-width:110px">
         <div class="progress-bar"><div class="progress-bar-fill" style="width:${t.progress||0}%"></div></div>
@@ -1121,6 +1129,30 @@ function handlePhaseSelectChange() {
   const isNew = document.getElementById('tf-phase').value === '__new__';
   document.getElementById('tf-new-phase-wrap').style.display = isNew ? '' : 'none';
 }
+// "Depends On" picker for the Add/Edit Task modal -- scoped to the same
+// project (a dependency across projects would be unusual here), with
+// the task itself excluded so it can't depend on itself.
+function populateDependsOnSelect(projectId) {
+  const wrap = document.getElementById('tf-depends-list');
+  const candidates = projectTasks.filter(t => t.project_id === projectId && t.id !== editTaskId);
+  if (!candidates.length) { wrap.innerHTML = '<div style="color:var(--text3);font-size:12px">No other tasks in this project yet</div>'; return; }
+  const selfDeps = editTaskId ? String((projectTasks.find(t=>t.id===editTaskId)||{}).depends_on || '').split(',').map(s=>s.trim()).filter(Boolean) : [];
+  wrap.innerHTML = candidates.map(t => `<label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+    <input type="checkbox" class="tf-depends-check" value="${t.id}"${selfDeps.includes(t.id)?' checked':''}>
+    <span>${t.task_name} ${taskStatusBadge(t.status)}</span>
+  </label>`).join('');
+}
+// A task is "Blocked" when any task it depends on isn't Completed yet
+// -- live-computed from projectTasks, not a stored flag, so it always
+// reflects the prerequisite's current status.
+function isTaskBlocked(t) {
+  const deps = String(t.depends_on || '').split(',').map(s=>s.trim()).filter(Boolean);
+  return deps.some(id => { const dep = projectTasks.find(x=>x.id===id); return dep && dep.status !== 'completed'; });
+}
+function blockedByNames(t) {
+  const deps = String(t.depends_on || '').split(',').map(s=>s.trim()).filter(Boolean);
+  return deps.map(id => projectTasks.find(x=>x.id===id)).filter(dep => dep && dep.status !== 'completed').map(dep => dep.task_name);
+}
 
 function openAddTask(presetProjectId) {
   if (!visibleProjects.length) { UI.toast('Create a project first','warning'); return; }
@@ -1129,6 +1161,7 @@ function openAddTask(presetProjectId) {
   if (isProjectLocked(projectId)) { UI.toast('This project is marked Completed. Reopen it first to add new tasks.','warning'); return; }
   document.getElementById('tf-project').value = projectId;
   populatePhaseSelect(projectId, '');
+  populateDependsOnSelect(projectId);
   document.getElementById('tf-name').value = '';
   document.getElementById('tf-start').value = '';
   document.getElementById('tf-end').value = '';
@@ -1147,6 +1180,7 @@ function editTask(id) {
   editTaskId = id;
   document.getElementById('tf-project').value = t.project_id;
   populatePhaseSelect(t.project_id, t.phase_id || '');
+  populateDependsOnSelect(t.project_id);
   document.getElementById('tf-name').value = t.task_name;
   document.getElementById('tf-start').value = t.start_date;
   document.getElementById('tf-end').value = t.end_date;
@@ -1176,37 +1210,48 @@ async function saveTask() {
     newPhaseName = document.getElementById('tf-new-phase-name').value.trim();
     if (!newPhaseName) { UI.toast('Type the new phase title','warning'); return; }
   }
-  UI.loading(true,'Saving...');
-  try {
-    if (phaseId === '__new__') {
-      const allP = await DB.read('projectPhasesDB', true);
-      const sortOrder = allP.filter(p=>p.project_id===projectId).length;
-      const newPhase = { id: DB.nextId(allP,'id','PHASE'), project_id: projectId, phase_name: newPhaseName, sort_order: String(sortOrder) };
-      await DB.insert('projectPhasesDB', newPhase);
-      allPhases.push(newPhase);
-      phaseId = newPhase.id;
-    }
-    const data = {
-      project_id: projectId, phase_id: phaseId,
-      task_name: name, start_date: start, end_date: end,
-      assigned_to: document.getElementById('tf-assigned').value.trim(),
-      progress: document.getElementById('tf-progress').value || '0',
-      status: document.getElementById('tf-status').value,
-      priority: document.getElementById('tf-priority').value || 'medium'
-    };
-    if (editTaskId) {
-      await DB.update('projectTasksDB', r=>r.id===editTaskId, data);
-      UI.toast('Updated ✅','success');
-    } else {
-      const all = await DB.read('projectTasksDB', true);
-      const sortOrder = all.filter(r=>r.project_id===projectId).length;
-      await DB.insert('projectTasksDB', { id: DB.nextId(all,'id','TASK'), ...data, sort_order: String(sortOrder) });
-      UI.toast('Added ✅','success');
-    }
-    UI.closeModal('task-modal');
-    await refreshTaskViews([projectId, origProjectId]);
-  } catch(e) { UI.toast('Error: '+e.message,'error'); }
-  UI.loading(false);
+  const dependsOn = Array.from(document.querySelectorAll('.tf-depends-check:checked')).map(el => el.value).join(',');
+  const newStatus = document.getElementById('tf-status').value;
+  const blocked = isTaskBlocked({ depends_on: dependsOn });
+  async function doSave() {
+    UI.loading(true,'Saving...');
+    try {
+      if (phaseId === '__new__') {
+        const allP = await DB.read('projectPhasesDB', true);
+        const sortOrder = allP.filter(p=>p.project_id===projectId).length;
+        const newPhase = { id: DB.nextId(allP,'id','PHASE'), project_id: projectId, phase_name: newPhaseName, sort_order: String(sortOrder) };
+        await DB.insert('projectPhasesDB', newPhase);
+        allPhases.push(newPhase);
+        phaseId = newPhase.id;
+      }
+      const data = {
+        project_id: projectId, phase_id: phaseId,
+        task_name: name, start_date: start, end_date: end,
+        assigned_to: document.getElementById('tf-assigned').value.trim(),
+        progress: document.getElementById('tf-progress').value || '0',
+        status: newStatus,
+        priority: document.getElementById('tf-priority').value || 'medium',
+        depends_on: dependsOn
+      };
+      if (editTaskId) {
+        await DB.update('projectTasksDB', r=>r.id===editTaskId, data);
+        UI.toast('Updated ✅','success');
+      } else {
+        const all = await DB.read('projectTasksDB', true);
+        const sortOrder = all.filter(r=>r.project_id===projectId).length;
+        await DB.insert('projectTasksDB', { id: DB.nextId(all,'id','TASK'), ...data, sort_order: String(sortOrder) });
+        UI.toast('Added ✅','success');
+      }
+      UI.closeModal('task-modal');
+      await refreshTaskViews([projectId, origProjectId]);
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  }
+  if (newStatus !== 'not_started' && blocked) {
+    UI.confirm(`May prerequisite task pa na hindi Completed: ${escapeHtml(blockedByNames({depends_on:dependsOn}).join(', '))}. Ituloy pa rin?`, doSave);
+  } else {
+    await doSave();
+  }
 }
 function deleteTask() {
   if (!editTaskId) return;
