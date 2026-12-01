@@ -351,11 +351,11 @@ const Auth = (() => {
   function guard(requiredSystem) {
     const user = getSession();
     if (!user) { window.location.href = '../index.html'; return null; }
-    if (requiredSystem === null) { refreshSessionFromServer(user); return user; }
+    if (requiredSystem === null) { refreshSessionFromServer(); return user; }
 
     if (requiredSystem === 'superadmin') {
       if (user.role !== 'superadmin') { window.location.href = '../dashboard.html'; return null; }
-      refreshSessionFromServer(user);
+      refreshSessionFromServer();
       return user;
     }
 
@@ -364,7 +364,7 @@ const Auth = (() => {
       window.location.href = '../dashboard.html';
       return null;
     }
-    refreshSessionFromServer(user);
+    refreshSessionFromServer();
     return user;
   }
 
@@ -383,8 +383,16 @@ const Auth = (() => {
   // session, this updates it and reloads once so the rest of this page
   // load uses the corrected values. A deactivated/deleted account is
   // logged out outright instead.
-  async function refreshSessionFromServer(user) {
-    if (!user) return;
+  async function refreshSessionFromServer() {
+    // Re-read from storage here (not a `user` object the caller may
+    // already have mutated, e.g. this page's own `user.role =
+    // Auth.roleForSystem(...)` right after guard() returns) so the
+    // comparison below is always against what's ACTUALLY saved, never a
+    // page-local, in-memory value -- otherwise every load would see a
+    // false mismatch (the per-system resolved role vs. the flat DB
+    // role) and reload forever.
+    const session = getSession();
+    if (!session) return;
     try {
       const { owner, repo, branch, token } = GITHUB_CONFIG;
       const url = `https://api.github.com/repos/${owner}/${repo}/contents/db/accountsDB.txt?ref=${branch}`;
@@ -398,11 +406,11 @@ const Auth = (() => {
         const obj = {};
         headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || '').trim(); });
         return obj;
-      }).find(r => r.username === user.username);
+      }).find(r => r.username === session.username);
       if (!row || row.status !== 'active') { clearSession(); window.location.href = '../index.html'; return; }
       const watched = ['role', 'assigned_system', 'system_roles', 'full_name'];
-      if (watched.some(f => (row[f] || '') !== (user[f] || ''))) {
-        setSession({ ...user, ...Object.fromEntries(watched.map(f => [f, row[f] || ''])) });
+      if (watched.some(f => (row[f] || '') !== (session[f] || ''))) {
+        setSession({ ...session, ...Object.fromEntries(watched.map(f => [f, row[f] || ''])) });
         window.location.reload();
       }
     } catch (e) { /* a failed background check must never break the page */ }
