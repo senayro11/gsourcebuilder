@@ -48,11 +48,12 @@ const Auth = (() => {
   function guard(requiredSystem) {
     const user = getSession();
     if (!user) { window.location.href = _ROOT + 'index.html'; return null; }
-    if (requiredSystem === null) return user; // dashboard: just check login
+    if (requiredSystem === null) { refreshSessionFromServer(user); return user; } // dashboard: just check login
 
     // Superadmin page
     if (requiredSystem === 'superadmin') {
       if (user.role !== 'superadmin') { window.location.href = _ROOT + 'dashboard.html'; return null; }
+      refreshSessionFromServer(user);
       return user;
     }
 
@@ -61,7 +62,48 @@ const Auth = (() => {
       window.location.href = _ROOT + 'dashboard.html';
       return null;
     }
+    refreshSessionFromServer(user);
     return user;
+  }
+
+  // A logged-in session is just a point-in-time snapshot saved to
+  // sessionStorage at login -- a role/access change made elsewhere (an
+  // Access Request approved, a role edited in User Management, an
+  // account deactivated) only reaches an ALREADY-open tab once its
+  // session is refreshed. Until then it keeps acting on the stale
+  // role/system_roles/assigned_system it logged in with, which is how
+  // e.g. an account just approved for a new system with a lower role
+  // there can still show that system's admin-only UI: roleForSystem()
+  // falls back to the account's old flat `role` because its cached
+  // system_roles string doesn't have that system's entry yet.
+  // Fire-and-forget from guard() (never awaited, so it can't block or
+  // delay the page); if the live account row disagrees with the cached
+  // session, this updates it and reloads once so the rest of this page
+  // load uses the corrected values. A deactivated/deleted account is
+  // logged out outright instead.
+  async function refreshSessionFromServer(user) {
+    if (!user) return;
+    try {
+      const { owner, repo, branch, token } = GITHUB_CONFIG;
+      const url = `https://api.github.com/repos/${owner}/${repo}/contents/db/accountsDB.txt?ref=${branch}`;
+      const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+      if (!res.ok) return;
+      const lines = (await res.text()).trim().split('\n');
+      if (lines.length < 2) return;
+      const headers = lines[0].split('|');
+      const row = lines.slice(1).filter(l => l.trim()).map(line => {
+        const vals = line.split('|');
+        const obj = {};
+        headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || '').trim(); });
+        return obj;
+      }).find(r => r.username === user.username);
+      if (!row || row.status !== 'active') { clearSession(); window.location.href = _ROOT + 'index.html'; return; }
+      const watched = ['role', 'assigned_system', 'system_roles', 'full_name'];
+      if (watched.some(f => (row[f] || '') !== (user[f] || ''))) {
+        setSession({ ...user, ...Object.fromEntries(watched.map(f => [f, row[f] || ''])) });
+        window.location.reload();
+      }
+    } catch (e) { /* a failed background check must never break the page */ }
   }
 
   // assigned_system holds either a single system key, 'all' (superadmin/

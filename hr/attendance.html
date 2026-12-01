@@ -1709,6 +1709,49 @@ function setSession(u) {
   sessionStorage.setItem(HR_SESSION_KEY, JSON.stringify(u));
 }
 
+// A logged-in session is just a point-in-time snapshot saved to
+// sessionStorage at login -- a role/access change made elsewhere (an
+// Access Request approved, a role edited in User Management, an
+// account deactivated) only reaches an ALREADY-open tab once its
+// session is refreshed. Until then it keeps acting on the stale
+// role/system_roles/assigned_system it logged in with, which is how an
+// account just approved for a new system with a lower role there can
+// still show that system's admin-only UI (roleForAttendance() falls
+// back to the account's old flat `role` because its cached
+// system_roles string doesn't have that system's entry yet). Unlike
+// the per-system Auth modules' version of this check, this page's init
+// is already async and runs before anything renders, so this is
+// awaited directly instead of needing a fire-and-forget reload.
+async function refreshSessionFromServer(session) {
+  try {
+    const { owner, repo, branch, token } = GITHUB_CONFIG;
+    const url = `https://api.github.com/repos/${owner}/${repo}/contents/db/accountsDB.txt?ref=${branch}`;
+    const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+    if (!res.ok) return session;
+    const lines = (await res.text()).trim().split('\n');
+    if (lines.length < 2) return session;
+    const headers = lines[0].split('|');
+    const row = lines.slice(1).filter(l => l.trim()).map(line => {
+      const vals = line.split('|');
+      const obj = {};
+      headers.forEach((h, i) => { obj[h.trim()] = (vals[i] || '').trim(); });
+      return obj;
+    }).find(r => r.username === session.username);
+    if (!row || row.status !== 'active') {
+      sessionStorage.removeItem(ENT_SESSION_KEY);
+      sessionStorage.removeItem(HR_SESSION_KEY);
+      window.location.href = '../index.html';
+      return null;
+    }
+    const watched = ['role', 'assigned_system', 'system_roles', 'full_name'];
+    if (!watched.some(f => (row[f] || '') !== (session[f] || ''))) return session;
+    const updated = { ...session, ...Object.fromEntries(watched.map(f => [f, row[f] || ''])) };
+    if (sessionStorage.getItem(ENT_SESSION_KEY)) sessionStorage.setItem(ENT_SESSION_KEY, JSON.stringify(updated));
+    else setSession(updated);
+    return updated;
+  } catch (e) { return session; /* a failed background check must never break the page */ }
+}
+
 // The logged-in session only carries name/role, not a photo -- look up
 // the linked employee record (if any) for their uploaded photo, used to
 // fill in the sidebar/topbar/profile-page avatars.
@@ -1738,6 +1781,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.location.href = '../index.html';
     return;
   }
+  session = await refreshSessionFromServer(session);
+  if (!session) return; // deactivated/deleted account -- already redirected
 
   // Check if this user has access to HR/attendance system. assigned_system
   // may be a single system key, 'all', or a comma-separated list for an
