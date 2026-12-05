@@ -9,5 +9,5 @@ melaniepos|240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9|admi
 lanie|240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9|admin|attendance,preventive|Melanie gupong|hradmin@company.com|active|2026-07-28|EMP007|attendance:admin,preventive:staff
 redmat|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance,pm,preventive|Red Matienzo|red@gmail.com|active|2026-07-28|EMP001|pm:staff,attendance:admin,preventive:admin
 diamondhotel|6b93ccba414ac1d0ae1e77f3fac560c748a6701ed6946735a49d463351518e16|guest|preventive|Diamond hotel|dhp@gmail.com|active|2026-11-29||
-alvin|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance|Alvin Fernandez|alvin@gmail.com|active|2026-11-30|EMP004|
+alvin|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance|Alvin Fernandez|alvin@gmail.com|active|2026-11-30|EMP004|attendance:user
 hobert|10176e7b7b24d317acfcf8d2064cfd2f24e154f7b5a96603077d5ef813d6a6b6|staff|attendance|Hobert depana|hobert@gmail.com|active|2026-11-30|EMP002|
