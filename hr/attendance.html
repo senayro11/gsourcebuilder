@@ -119,7 +119,19 @@
         <div class="nav-item" data-page="access-requests" href="#" onclick="navigate('access-requests');return false" style="cursor:pointer">
           <span class="nav-icon">🔑</span>Access Requests <span class="nav-badge" id="hr-ar-badge" style="display:none">0</span>
         </div>
-        <!-- Switch System (superadmin only -- quick jump to other systems without going back to the dashboard) -->
+        <!-- Company-wide Settings (logo/mission/vision) -- superadmin
+             only, reachable from every page's sidenav. -->
+        <a class="nav-item" id="nav-settings" href="../superadmin.html#settings" style="display:none">
+          <span class="nav-icon">⚙️</span>Settings
+        </a>
+      </div>
+      <!-- Switch System -- shown to ANY account linked to more than one
+           system (not just admins/superadmin): a staff-level account
+           approved for a second system still needs a way to reach it
+           without going back to the root dashboard. Previously nested
+           inside the admin-only group above, which hid it entirely from
+           a non-admin multi-system account. -->
+      <div class="nav-group">
         <div class="nav-item nav-parent" id="nav-switch-system" style="display:none">
           <span class="nav-icon">🔀</span>Other Systems<span class="chevron">›</span>
         </div>
@@ -130,13 +142,8 @@
           <a class="nav-sub-item" data-sys="budget" href="../budget/budget.html">💰 Budget &amp; Finance</a>
           <a class="nav-sub-item" data-sys="pm" href="../pm/pm.html">📁 Project Management</a>
           <a class="nav-sub-item" data-sys="preventive" href="../preventive/preventive.html">🧯 Preventive Maintenance</a>
-          <a class="nav-sub-item" href="../superadmin.html">⚙️ SuperAdmin Panel</a>
+          <a class="nav-sub-item" id="nav-switch-superadmin" href="../superadmin.html" style="display:none">⚙️ SuperAdmin Panel</a>
         </div>
-        <!-- Company-wide Settings (logo/mission/vision) -- superadmin
-             only, reachable from every page's sidenav. -->
-        <a class="nav-item" id="nav-settings" href="../superadmin.html#settings" style="display:none">
-          <span class="nav-icon">⚙️</span>Settings
-        </a>
       </div>
     </nav>
 
@@ -1818,6 +1825,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('#nav-switch-system-sub .nav-sub-item[data-sys]').forEach(el => {
       el.style.display = (isSuperAdmin || sessionSystems.includes(el.dataset.sys)) ? '' : 'none';
     });
+    if (isSuperAdmin) document.getElementById('nav-switch-superadmin').style.display = '';
   }
   if (isSuperAdmin) {
     document.getElementById('nav-settings').style.display = '';
