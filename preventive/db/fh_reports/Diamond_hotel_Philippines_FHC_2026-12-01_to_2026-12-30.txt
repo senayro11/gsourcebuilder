@@ -1,0 +1,57 @@
+unit_id|cabinet_no|floor|location|hose_length_m|hose_diameter|nozzle_type|date_checked|hose_condition|nozzle_condition|cabinet_condition|valve|status|problem_desc
+FHUNIT001|RD-FHC-001|Roof Deck|helipad|||||||||not_check|
+FHUNIT002|27F-FHC-001|27F|Y2|||||||||not_check|
+FHUNIT003|27F-FHC-002|27F|Y8|||||||||not_check|
+FHUNIT004|26F-FHC-001|26F|Y2|||||||||not_check|
+FHUNIT005|26F-FHC-002|26F|Y8|||||||||not_check|
+FHUNIT006|25F-FHC-001|25F|Y2|||||||||not_check|
+FHUNIT007|25F-FHC-002|25F|Y8|||||||||not_check|
+FHUNIT008|24F-FHC-001|24F|Y2|||||||||not_check|
+FHUNIT009|24F-FHC-002|24F|Y8|||||||||not_check|
+FHUNIT010|23F-FHC-001|23F|Y2|||||||||not_check|
+FHUNIT011|23F-FHC-002|23F|Y8|||||||||not_check|
+FHUNIT012|22F-FHC-001|22F|Y2|||||||||not_check|
+FHUNIT013|22F-FHC-002|22F|Y8|||||||||not_check|
+FHUNIT014|21F-FHC-001|21F|Y2|||||||||not_check|
+FHUNIT015|21F-FHC-002|21F|Y8|||||||||not_check|
+FHUNIT016|20F-FHC-001|20F|Y2|||||||||not_check|
+FHUNIT017|20F-FHC-002|20F|Y8|||||||||not_check|
+FHUNIT018|19F-FHC-001|19F|Y2|||||||||not_check|
+FHUNIT019|19F-FHC-002|19F|Y8|||||||||not_check|
+FHUNIT020|18F-FHC-001|18F|Y2|||||||||not_check|
+FHUNIT021|18F-FHC-002|18F|Y8|||||||||not_check|
+FHUNIT022|17F-FHC-001|17F|Y2|||||||||not_check|
+FHUNIT023|17F-FHC-002|17F|Y8|||||||||not_check|
+FHUNIT024|16F-FHC-001|16F|Y2|||||||||not_check|
+FHUNIT025|16F-FHC-002|16F|Y8|||||||||not_check|
+FHUNIT026|15F-FHC-001|15F|Y2|||||||||not_check|
+FHUNIT027|15F-FHC-002|15F|Y8|||||||||not_check|
+FHUNIT028|14F-FHC-001|14F|Y2|||||||||not_check|
+FHUNIT029|14F-FHC-002|14F|Y8|||||||||not_check|
+FHUNIT030|12F-FHC-001|12F|Y2|||||||||not_check|
+FHUNIT031|12F-FHC-002|12F|Y8|||||||||not_check|
+FHUNIT032|11F-FHC-001|11F|Y2|||||||||not_check|
+FHUNIT033|11F-FHC-002|11F|Y8|||||||||not_check|
+FHUNIT034|10F-FHC-001|10F|Y2||1.5 in|none||||||not_check|
+FHUNIT035|10F-FHC-002|10F|Y8|||||||||not_check|
+FHUNIT036|9F-FHC-001|9F|Y2|||||||||not_check|
+FHUNIT037|9F-FHC-002|9F|Y8|||||||||not_check|
+FHUNIT038|8F-FHC-001|8F|Y2|||||||||not_check|
+FHUNIT039|8F-FHC-002|8F|Y8|||||||||not_check|
+FHUNIT040|7F-FHC-001|7F|Y2|||||||||not_check|
+FHUNIT041|7F-FHC-002|7F|Y8|||||||||not_check|
+FHUNIT042|6F-FHC-001|6F|Y2|||||||||not_check|
+FHUNIT043|6F-FHC-002|6F|Y8|||||||||not_check|
+FHUNIT044|5F-FHC-001|5F|Y2|||||||||not_check|
+FHUNIT045|5F-FHC-002|5F|Y8|||||||||not_check|
+FHUNIT046|5F-FHC-003|5F|MR-1 outside|||||||||not_check|
+FHUNIT047|2F-FHC-001|2F|business center FHC|||||||||not_check|
+FHUNIT048|2F-FHC-002|2F|Sapphire firehose cab.|||||||||not_check|
+FHUNIT049|2F-FHC-003|2F|Amethyst firehose cab.|||||||||not_check|
+FHUNIT050|B1-FHC-001|B1|Y8-Firehose cabinet|||||||||not_check|
+FHUNIT051|B1-FHC-002|B1|Y2 AHU parking FHC|||||||||not_check|
+FHUNIT052|B1-FHC-003|B1|sleeping Quarter FHC|||||||||not_check|
+FHUNIT053|B1-FHC-004|B1|Fuel tank room FHC|||||||||not_check|
+FHUNIT054|B1-FHC-005|B1|Security office FHC|||||||||not_check|
+FHUNIT055|B2-FHC-001|B2|Y2 chiller FHC|||||||||not_check|
+FHUNIT056|B2-FHC-002|B2|Y8 Storage tank area|||||||||not_check|
