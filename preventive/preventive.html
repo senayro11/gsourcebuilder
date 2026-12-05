@@ -285,15 +285,200 @@
       </div>
     </div>
 
-    <!-- Placeholder preventive types -- details to be specified later, one at a time -->
-    <div class="tab-pane" id="tab-seismic">
-      <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>📐 Seismic</h1></div></div>
-      <div class="card"><div class="empty-state">
-        <div class="icon">📐</div>
-        <h3>Seismic Preventive Maintenance</h3>
-        <p>Configuration for this preventive type is coming soon.</p>
-      </div></div>
+    <!-- Seismic: Dashboard -- one monitoring device per floor (not many
+         units per floor like Fire Extinguisher/Fire Hose Cabinet), so the
+         4th FE/FHC chart (count-by-type) is replaced with a UPS Status
+         breakdown, and the per-floor "count" pie is dropped since every
+         floor normally has exactly one device. -->
+    <div class="tab-pane" id="tab-sm-dashboard">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>🏠 Seismic Dashboard</h1></div>
+      </div>
+      <div class="stats-grid" id="sm-dashboard-stats"></div>
+
+      <div class="page-header-row" style="margin-bottom:16px;margin-top:24px">
+        <div class="page-header"><h1 style="font-size:18px">📊 Status Overview</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="sm-dash-filter-client" onchange="onSmDashboardClientChange()"><option value="">All Clients</option></select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date From</label>
+            <input type="date" id="sm-dash-filter-from" onchange="applySmDashboardFilter()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date To</label>
+            <input type="date" id="sm-dash-filter-to" onchange="applySmDashboardFilter()">
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="clearSmDashboardFilter()">✕ Clear</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">Condition Breakdown</div>
+          <div id="sm-dash-chart-summary" style="font-size:12px;color:var(--text2);margin-bottom:12px"></div>
+          <canvas id="sm-dash-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">UPS Status Breakdown</div>
+          <canvas id="sm-dash-ups-chart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:12px">Condition Per Floor</div>
+        <canvas id="sm-dash-state-chart" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚠️ All Problem Devices in Range</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Floor</th><th>Location</th><th>UPS Status</th><th>Condition</th><th>Remarks</th><th>Date Checked</th></tr></thead>
+            <tbody id="sm-dash-exceptions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
+
+    <!-- Seismic: Registry Units -- one seismic monitoring device
+         registered per floor per client (a client can have as many
+         instrumented floors as it wants). -->
+    <div class="tab-pane" id="tab-sm-units">
+      <div class="page-header-row" style="margin-bottom:16px" id="sm-unit-title-row">
+        <div class="page-header"><h1>📋 Registry Units</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="sm-unit-filter-client" class="unit-filter-client-select" onchange="filterSmUnits()"><option value="">All Clients</option></select>
+          </div>
+          <button class="btn btn-ghost" style="height:37px;padding:0 20px" onclick="openSmGenerateModal()" data-perm="create">🔄 Generate Inspection</button>
+        </div>
+        <div style="display:flex;gap:8px" id="sm-unit-add-slot-actions">
+          <button class="btn btn-primary" style="height:37px;padding:0 20px" id="sm-unit-add-btn" onclick="openAddSmUnit()" data-perm="create">+ Add Unit</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Registered Devices</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="sm-unit-filter-floor" onchange="filterSmUnits()" style="width:140px"><option value="">All Floors</option></select>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="sm-unit-search" placeholder="Search floor, location..." oninput="filterSmUnits()">
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Floor</th><th>Device Location</th><th>Problem Desc</th><th>Actions</th></tr></thead>
+            <tbody id="sm-unit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seismic: Inspection Log -->
+    <div class="tab-pane" id="tab-sm-log">
+      <div class="page-header-row" style="margin-bottom:16px" id="sm-log-title-row">
+        <div class="page-header"><h1>📝 Inspection Log</h1></div>
+      </div>
+
+      <div id="sm-batch-list-view">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="sm-batch-filter-client" style="width:240px" onchange="filterSmBatchList()"><option value="">All Clients</option></select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Generated Inspections</span>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="sm-batch-list-search" placeholder="Search client, date..." oninput="filterSmBatchList()">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Client</th><th>Date From</th><th>Date To</th><th>Actions</th></tr></thead>
+              <tbody id="sm-batch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="sm-batch-detail-view" style="display:none">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <button class="btn btn-ghost btn-sm" onclick="backToSmBatchList()">← Back to Inspection Log</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="sm-add-slot-actions">
+            <button class="btn btn-ghost btn-sm" onclick="printSeismic()">🖨 Print</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadSeismic()">⬇ Download</button>
+            <button class="btn btn-success btn-sm" onclick="generateSmAccomplishmentReport()" data-perm="edit">📄 Generate Report</button>
+            <button class="btn btn-primary btn-sm" id="sm-add-item-btn" onclick="openAddSmItem()" data-perm="edit" style="display:none">+ Add</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="sm-batch-detail-title">Batch</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="fe-status-floor-row" style="display:flex;gap:8px">
+                <select id="sm-batch-detail-filter-status" onchange="filterSmBatchDetail()" style="flex:1;min-width:0">
+                  <option value="">All Conditions</option>
+                  <option value="exceptions">⚠️ Problem (not Good)</option>
+                  <option value="good">Good</option>
+                  <option value="for_repair">For Repair</option>
+                  <option value="for_replacement">For Replacement</option>
+                </select>
+                <select id="sm-batch-detail-filter-floor" onchange="filterSmBatchDetail()" style="flex:1;min-width:0"><option value="">All Floors</option></select>
+              </div>
+              <div class="search-bar" style="max-width:260px">
+                <span>🔍</span>
+                <input type="text" id="sm-batch-detail-search" placeholder="Search floor, location..." oninput="filterSmBatchDetail()">
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="sticky-col">Floor</th><th>Date Check</th><th>Location</th><th>UPS Status</th><th>Condition</th><th>Remarks</th><th>Actions</th></tr></thead>
+              <tbody id="sm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seismic: Accomplishment Reports -->
+    <div class="tab-pane" id="tab-sm-report">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>📄 Accomplishment Reports</h1></div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Client</label>
+          <select id="sm-report-filter-client" style="width:240px" onchange="filterSmReportList()"><option value="">All Clients</option></select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Generated Reports</span>
+          <div class="search-bar" style="max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="sm-report-list-search" placeholder="Search client, filename..." oninput="filterSmReportList()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Period</th><th>Filename</th><th>Generated</th><th>Actions</th></tr></thead>
+            <tbody id="sm-report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="tab-firepump">
       <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>🚒 Fire Pump</h1></div></div>
       <div class="card"><div class="empty-state">
@@ -889,6 +1074,132 @@
   </div>
 </div>
 
+<!-- Seismic: Add/Edit Unit Modal -- one monitoring device per floor,
+     unlike FE/FHC there's no serial/cabinet number since there's
+     normally only one device per floor. -->
+<div class="modal-backdrop" id="sm-unit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="sm-unit-modal-title">+ Add Unit</span>
+      <button class="modal-close" onclick="UI.closeModal('sm-unit-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Client *</label><select id="sm-uf-client"></select></div>
+    <div class="form-group"><label>Floor *</label><input type="text" id="sm-uf-floor" placeholder="e.g. 27F"></div>
+    <div class="form-group"><label>Device Location</label><input type="text" id="sm-uf-location" placeholder="e.g. Switch Hub Room"></div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="sm-uf-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('sm-unit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSmUnit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seismic: Generate Inspection Modal -->
+<div class="modal-backdrop" id="sm-generate-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔄 Generate Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('sm-generate-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">Every device currently registered for this client will be added to a new inspection batch for the date range below.</p>
+    <div class="form-group"><label>Client *</label><select id="sm-gen-client"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Date From *</label><input type="date" id="sm-gen-from"></div>
+      <div class="form-group"><label>Date To *</label><input type="date" id="sm-gen-to"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('sm-generate-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSmGenerate()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seismic: Edit Inspection Entry Modal -->
+<div class="modal-backdrop" id="sm-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">✏️ Edit Inspection Entry</span>
+      <button class="modal-close" onclick="UI.closeModal('sm-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="smf-date"></div>
+    <div class="form-group"><label>UPS Status</label>
+      <select id="smf-ups">
+        <option value="good">Good</option>
+        <option value="defective">Defective</option>
+        <option value="na">N/A</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Condition</label>
+      <select id="smf-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="smf-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('sm-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSeismic()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seismic: Add Item to Open Inspection -->
+<div class="modal-backdrop" id="add-sm-item-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">+ Add Item to This Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('add-sm-item-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">For a floor found during inspection that isn't registered yet. It will be added to Registry Units and to this inspection.</p>
+    <div class="form-group"><label>Floor *</label><input type="text" id="smai-floor" placeholder="e.g. 27F"></div>
+    <div class="form-group"><label>Device Location</label><input type="text" id="smai-location" placeholder="e.g. Switch Hub Room"></div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="smai-date"></div>
+    <div class="form-group"><label>UPS Status</label>
+      <select id="smai-ups">
+        <option value="good">Good</option>
+        <option value="defective">Defective</option>
+        <option value="na">N/A</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Condition</label>
+      <select id="smai-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="smai-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('add-sm-item-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAddSmItem()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Seismic: AI-generated Summary & Recommendation editor -- generated
+     once (Generate Report, or "Regenerate with AI" here), stored as its
+     own text file, and always editable before it's finalized/printed. -->
+<div class="modal-backdrop" id="sm-ai-summary-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">🤖 Summary &amp; Recommendation</span>
+      <button class="modal-close" onclick="UI.closeModal('sm-ai-summary-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">AI-drafted based on this inspection's results. Edit freely before saving -- this is what gets printed on the report.</p>
+    <div class="form-group">
+      <textarea id="sm-ai-summary-text" rows="10" style="width:100%;font-family:inherit;font-size:13px;padding:10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text)" placeholder="Walang laman pa. Pindutin ang Regenerate with AI para gumawa ng draft."></textarea>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between">
+      <button class="btn btn-ghost" id="sm-ai-regenerate-btn" onclick="regenerateSmAiSummary()">🔄 Regenerate with AI</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="UI.closeModal('sm-ai-summary-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSmAiSummary()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -921,7 +1232,12 @@ const TABS = [
       { id:'tab-fe-log',       icon:'📝', label:'Inspection Log' },
       { id:'tab-fe-report',    icon:'📄', label:'Report' }
   ]},
-  { id:'tab-seismic',       icon:'📐', label:'Seismic' },
+  { id:'tab-seismic',       icon:'📐', label:'Seismic', children: [
+      { id:'tab-sm-dashboard', icon:'🏠', label:'Dashboard' },
+      { id:'tab-sm-units',     icon:'📋', label:'Registry Units' },
+      { id:'tab-sm-log',       icon:'📝', label:'Inspection Log' },
+      { id:'tab-sm-report',    icon:'📄', label:'Report' }
+  ]},
   { id:'tab-firepump',      icon:'🚒', label:'Fire Pump' },
   { id:'tab-transferpump',  icon:'🔄', label:'Transfer Pump' },
   { id:'tab-fire-hose',     icon:'🚿', label:'Fire Hose & Cabinet', children: [
@@ -963,6 +1279,16 @@ function switchTab(tabId, el) {
     });
   }
   if (tabId==='tab-fh-report') loadFhAccomplishmentReports();
+  if (tabId==='tab-sm-dashboard') loadSmDashboard();
+  if (tabId==='tab-sm-units') loadSeismic();
+  if (tabId==='tab-sm-log') {
+    loadSmBatches().then(() => {
+      const savedBatchId = sessionStorage.getItem('preventive_sm_batch_id');
+      if (savedBatchId && allSmBatches.some(b => b.id === savedBatchId)) viewSmBatch(savedBatchId);
+      else backToSmBatchList();
+    });
+  }
+  if (tabId==='tab-sm-report') loadSmAccomplishmentReports();
   sessionStorage.setItem('preventive_last_tab', tabId);
 }
 UI.buildNavbar(user, 'Preventive Maintenance');
@@ -985,6 +1311,15 @@ let editFhUnitId=null, editFireHoseId=null;
 let currentFhBatch=null, currentFhBatchRows=[];
 let allFhAccomplishmentReports = [];
 
+// ---- Seismic state (one monitoring device per floor, not many units
+// per floor like FE/FHC) ----
+let allSeismicUnits=[], allSmBatches=[], smFilteredRows=[];
+let smDashChart=null, smDashStateChart=null, smDashUpsChart=null;
+let editSmUnitId=null, editSeismicId=null;
+let currentSmBatch=null, currentSmBatchRows=[];
+let allSmAccomplishmentReports = [];
+let smAiSummaryReportId = null;
+
 function clientName(id) { return allClients.find(c=>c.id===id)?.client_name || id; }
 
 function populateClientSelects() {
@@ -1002,6 +1337,11 @@ function populateClientSelects() {
   if (fhUnitFilterSel) { const cur = fhUnitFilterSel.value; fhUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; fhUnitFilterSel.value = cur; }
   const fhUnitModalSel = document.getElementById('fh-uf-client');
   if (fhUnitModalSel) fhUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
+
+  const smUnitFilterSel = document.getElementById('sm-unit-filter-client');
+  if (smUnitFilterSel) { const cur = smUnitFilterSel.value; smUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; smUnitFilterSel.value = cur; }
+  const smUnitModalSel = document.getElementById('sm-uf-client');
+  if (smUnitModalSel) smUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
 }
 
 // ---- Clients ----
@@ -1850,6 +2190,8 @@ function positionAddButton() {
   positionResponsiveButton('unit-add-btn', 'unit-title-row', 'unit-add-slot-actions');
   positionResponsiveButton('fh-add-item-btn', 'fh-log-title-row', 'fh-add-slot-actions');
   positionResponsiveButton('fh-unit-add-btn', 'fh-unit-title-row', 'fh-unit-add-slot-actions');
+  positionResponsiveButton('sm-add-item-btn', 'sm-log-title-row', 'sm-add-slot-actions');
+  positionResponsiveButton('sm-unit-add-btn', 'sm-unit-title-row', 'sm-unit-add-slot-actions');
 }
 window.addEventListener('resize', positionAddButton);
 positionAddButton();
@@ -3182,6 +3524,948 @@ function deleteFhAccomplishmentReport(id) {
   UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
     UI.loading(true);
     try { await DB.remove('fireHoseCabinetAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFhAccomplishmentReports(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ====================================================================
+// Seismic -- same Dashboard/Registry Units/Inspection Log/Report shape
+// as Fire Extinguisher/Fire Hose Cabinet, but there's normally only ONE
+// monitoring device per floor (not many units per floor), so there's no
+// serial/cabinet number -- Floor itself identifies the device -- and the
+// tracked fields are UPS Status + Condition (Good/For Repair/For
+// Replacement) + Remarks, matching the client's own paper checklist's
+// "Remarks and Findings" section. The ~15 fixed procedural checkbox
+// steps on that paper form (wipe housing, check cable connections, etc.)
+// aren't tracked as data here since they're the same routine every time
+// -- only the per-floor result varies.
+// ====================================================================
+const SM_CONDITION_OPTIONS = [['good','Good'], ['for_repair','For Repair'], ['for_replacement','For Replacement']];
+const SM_UPS_OPTIONS = [['good','Good'], ['defective','Defective'], ['na','N/A']];
+const SM_EXCEPTION_CONDITIONS = ['for_repair','for_replacement'];
+function smConditionLabel(v) { return (SM_CONDITION_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function smUpsLabel(v) { return (SM_UPS_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function smConditionSelect(unitId, condition) {
+  const colorMap = { good:'success', for_repair:'warning', for_replacement:'danger' };
+  const color = colorMap[condition] || 'text2';
+  return `<select class="fe-status-select" style="color:var(--${color})" data-perm="edit" onchange="updateSmCondition('${unitId}', this.value)">
+    ${SM_CONDITION_OPTIONS.map(([v,l]) => `<option value="${v}"${condition===v?' selected':''}>${l}</option>`).join('')}
+  </select>`;
+}
+async function updateSmCondition(unitId, newCondition) {
+  if (!currentSmBatch) return;
+  UI.loading(true, 'Updating condition...');
+  try {
+    const dateChecked = new Date().toISOString().split('T')[0];
+    await DB.withPath('preventive/db/seismic_reports', () => DB.update(currentSmBatch.filename, r=>r.unit_id===unitId, { condition: newCondition, date_checked: dateChecked }));
+    currentSmBatchRows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(currentSmBatch.filename, true));
+    UI.toast('Condition updated ✅','success');
+    filterSmBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function smUnitById(id) { return allSeismicUnits.find(u=>u.id===id); }
+
+// ---- Dashboard ----
+async function loadSmDashboard() {
+  UI.loading(true, 'Loading dashboard...');
+  try {
+    [allSeismicUnits, allSmBatches] = await Promise.all([
+      DB.read('seismicUnitsDB', true),
+      DB.read('seismicBatchesDB', true)
+    ]);
+    renderSmDashboard();
+    populateSmDashboardClientFilter();
+    await presetSmDashboardDates();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function renderSmDashboard() {
+  const clientsWithUnits = new Set(allSeismicUnits.map(u=>u.client_id)).size;
+  document.getElementById('sm-dashboard-stats').innerHTML = `
+    <div class="stat-card blue"><div class="stat-label">Registered Devices</div><div class="stat-value">${allSeismicUnits.length}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Clients with Devices</div><div class="stat-value">${clientsWithUnits}</div></div>
+    <div class="stat-card green"><div class="stat-label">Generated Inspections</div><div class="stat-value">${allSmBatches.length}</div></div>`;
+}
+function populateSmDashboardClientFilter() {
+  const sel = document.getElementById('sm-dash-filter-client');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = cur;
+}
+async function presetSmDashboardDates() {
+  const client = document.getElementById('sm-dash-filter-client').value;
+  const candidates = client ? allSmBatches.filter(b => b.client_id === client) : allSmBatches;
+  const batch = latestBatchOf(candidates);
+  document.getElementById('sm-dash-filter-from').value = batch ? batch.date_from : '';
+  document.getElementById('sm-dash-filter-to').value = batch ? batch.date_to : '';
+  await applySmDashboardFilter();
+}
+function clearSmDashboardFilter() {
+  document.getElementById('sm-dash-filter-client').value = '';
+  presetSmDashboardDates();
+}
+function onSmDashboardClientChange() {
+  presetSmDashboardDates();
+}
+async function applySmDashboardFilter() {
+  const client = document.getElementById('sm-dash-filter-client').value;
+  const from = document.getElementById('sm-dash-filter-from').value;
+  const to = document.getElementById('sm-dash-filter-to').value;
+
+  let candidates = allSmBatches;
+  if (client) candidates = candidates.filter(b => b.client_id === client);
+  if (from) candidates = candidates.filter(b => b.date_to >= from);
+  if (to) candidates = candidates.filter(b => b.date_from <= to);
+
+  const batch = latestBatchOf(candidates);
+
+  let rows = [];
+  if (batch) {
+    try {
+      rows = (await DB.withPath('preventive/db/seismic_reports', () => DB.read(batch.filename, true)))
+        .map(r => ({ ...r, client_id: batch.client_id }));
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  }
+
+  renderSmDashboardChart(rows, batch, candidates.length);
+  renderSmDashboardStateChart(rows);
+  renderSmDashboardUpsChart(rows);
+  renderSmDashboardExceptions(rows);
+}
+const SM_CONDITION_LABELS = ['Good','For Repair','For Replacement'];
+const SM_CONDITION_KEYS   = ['good','for_repair','for_replacement'];
+const SM_CONDITION_COLORS = ['#10b981','#f59e0b','#ef4444'];
+function smDashFloorsOf(rows) {
+  return [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+function destroySmDashChart(name) {
+  if (window[name]) { window[name].destroy(); window[name] = null; }
+}
+function renderSmDashboardChart(rows, batch, matchCount) {
+  const counts = { good:0, for_repair:0, for_replacement:0 };
+  rows.forEach(r => { if (counts[r.condition] !== undefined) counts[r.condition]++; });
+  const problemCount = SM_EXCEPTION_CONDITIONS.reduce((sum,k) => sum + counts[k], 0);
+  const batchLabel = batch ? `${clientName(batch.client_id)}: ${UI.dateStr(batch.date_from)} – ${UI.dateStr(batch.date_to)}` : 'Walang batch na tumutugma';
+  const matchNote = matchCount > 1 ? ` (${matchCount} batch ang tumutugma, pinaka-huling isa ipinapakita)` : '';
+  document.getElementById('sm-dash-chart-summary').textContent =
+    `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
+
+  const ctx = document.getElementById('sm-dash-chart');
+  destroySmDashChart('smDashChart');
+  if (typeof Chart === 'undefined') {
+    document.getElementById('sm-dash-chart-summary').textContent += ' (chart library unavailable)';
+    return;
+  }
+  if (!rows.length) return;
+  try {
+    smDashChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: SM_CONDITION_LABELS,
+        datasets: [{ data: SM_CONDITION_KEYS.map(k => counts[k]), backgroundColor: SM_CONDITION_COLORS }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } } }
+    });
+  } catch (e) {
+    console.error('Chart render failed:', e);
+    UI.toast('Hindi na-render ang chart: ' + e.message, 'error');
+  }
+}
+function renderSmDashboardStateChart(rows) {
+  destroySmDashChart('smDashStateChart');
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const floors = smDashFloorsOf(rows);
+  const datasets = SM_CONDITION_KEYS.map((key, i) => ({
+    label: SM_CONDITION_LABELS[i],
+    data: floors.map(f => rows.filter(r => r.floor === f && r.condition === key).length),
+    backgroundColor: SM_CONDITION_COLORS[i]
+  }));
+  try {
+    smDashStateChart = new Chart(document.getElementById('sm-dash-state-chart'), {
+      type: 'bar',
+      data: { labels: floors, datasets },
+      options: {
+        scales: {
+          x: { stacked: true, ticks: { color: '#94a3b8', font: { size: 9 } } },
+          y: { stacked: true, ticks: { color: '#94a3b8' } }
+        },
+        plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } }
+      }
+    });
+  } catch (e) { console.error('Condition-per-floor chart render failed:', e); }
+}
+function renderSmDashboardUpsChart(rows) {
+  destroySmDashChart('smDashUpsChart');
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const counts = { good:0, defective:0, na:0 };
+  rows.forEach(r => { if (counts[r.ups_status] !== undefined) counts[r.ups_status]++; });
+  const colors = { good:'#10b981', defective:'#ef4444', na:'#64748b' };
+  try {
+    smDashUpsChart = new Chart(document.getElementById('sm-dash-ups-chart'), {
+      type: 'doughnut',
+      data: { labels: SM_UPS_OPTIONS.map(([,l])=>l), datasets: [{ data: SM_UPS_OPTIONS.map(([k])=>counts[k]), backgroundColor: SM_UPS_OPTIONS.map(([k])=>colors[k]) }] },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+    });
+  } catch (e) { console.error('UPS chart render failed:', e); }
+}
+function renderSmDashboardExceptions(rows) {
+  const exceptions = rows.filter(r => SM_EXCEPTION_CONDITIONS.includes(r.condition));
+  document.getElementById('sm-dash-exceptions-tbody').innerHTML = exceptions.map(r => `
+    <tr>
+      <td>${clientName(r.client_id)}</td>
+      <td class="mono">${r.floor}</td>
+      <td>${r.location||''}</td>
+      <td>${smUpsLabel(r.ups_status)}</td>
+      <td>${smConditionLabel(r.condition)}</td>
+      <td>${r.remarks||'—'}</td>
+      <td>${r.date_checked||'—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Walang problem devices sa napiling range.</td></tr>';
+}
+
+async function loadSeismic() {
+  UI.loading(true, 'Loading registered devices...');
+  try {
+    allSeismicUnits = await DB.read('seismicUnitsDB', true);
+    populateSmFloorFilter();
+    filterSmUnits();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Units ----
+function populateSmFloorFilter() {
+  const sel = document.getElementById('sm-unit-filter-floor');
+  const cur = sel.value;
+  const floors = [...new Set(allSeismicUnits.map(u => u.floor).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+  sel.innerHTML = '<option value="">All Floors</option>' + floors.map(f => `<option value="${f}">${f}</option>`).join('');
+  sel.value = cur;
+}
+function filterSmUnits() {
+  const client = document.getElementById('sm-unit-filter-client').value;
+  const floor = document.getElementById('sm-unit-filter-floor').value;
+  const q = (document.getElementById('sm-unit-search').value || '').trim().toLowerCase();
+  let rows = allSeismicUnits;
+  if (client) rows = rows.filter(u => u.client_id === client);
+  if (floor) rows = rows.filter(u => u.floor === floor);
+  if (q) {
+    rows = rows.filter(u =>
+      (u.floor||'').toLowerCase().includes(q) ||
+      (u.location||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (clientName(a.client_id)).localeCompare(clientName(b.client_id)) || (a.floor||'').localeCompare(b.floor||''));
+  renderSmUnits(rows);
+}
+function renderSmUnits(rows) {
+  document.getElementById('sm-unit-tbody').innerHTML = rows.map(u => `<tr>
+    <td>${clientName(u.client_id)}</td>
+    <td class="mono">${u.floor}</td>
+    <td>${u.location||'—'}</td>
+    <td>${u.problem_desc||'—'}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="editSmUnit('${u.id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSmUnit('${u.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No devices registered yet</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function openAddSmUnit() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  editSmUnitId = null;
+  document.getElementById('sm-uf-client').value = document.getElementById('sm-unit-filter-client').value || allClients[0].id;
+  document.getElementById('sm-uf-floor').value = '';
+  document.getElementById('sm-uf-location').value = '';
+  document.getElementById('sm-uf-problem').value = '';
+  document.getElementById('sm-unit-modal-title').textContent = '+ Add Unit';
+  UI.openModal('sm-unit-modal');
+}
+function editSmUnit(id) {
+  const u = smUnitById(id); if (!u) return;
+  editSmUnitId = id;
+  document.getElementById('sm-uf-client').value = u.client_id;
+  document.getElementById('sm-uf-floor').value = u.floor;
+  document.getElementById('sm-uf-location').value = u.location || '';
+  document.getElementById('sm-uf-problem').value = u.problem_desc || '';
+  document.getElementById('sm-unit-modal-title').textContent = '✏️ Edit Unit';
+  UI.openModal('sm-unit-modal');
+}
+async function saveSmUnit() {
+  const client = document.getElementById('sm-uf-client').value;
+  const floor = document.getElementById('sm-uf-floor').value.trim();
+  if (!client || !floor) { UI.toast('Fill in the required fields','warning'); return; }
+  const data = {
+    client_id: client, floor,
+    location: document.getElementById('sm-uf-location').value.trim(),
+    problem_desc: document.getElementById('sm-uf-problem').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    if (editSmUnitId) {
+      await DB.update('seismicUnitsDB', r=>r.id===editSmUnitId, data);
+      UI.toast('Updated ✅','success');
+    } else {
+      const all = await DB.read('seismicUnitsDB', true);
+      await DB.insert('seismicUnitsDB', { id: DB.nextId(all,'id','SMUNIT'), ...data, created_at: new Date().toISOString().split('T')[0] });
+      UI.toast('Added ✅','success');
+    }
+    UI.closeModal('sm-unit-modal');
+    await loadSeismic();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteSmUnit(id) {
+  UI.confirm('Delete this device? Its inspection history will stay on record but will no longer show floor/location details.', async () => {
+    UI.loading(true);
+    try { await DB.remove('seismicUnitsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadSeismic(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Generate Inspection ----
+function openSmGenerateModal() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  const sel = document.getElementById('sm-gen-client');
+  sel.innerHTML = allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = document.getElementById('sm-unit-filter-client').value || allClients[0].id;
+  document.getElementById('sm-gen-from').value = '';
+  document.getElementById('sm-gen-to').value = '';
+  UI.openModal('sm-generate-modal');
+}
+async function saveSmGenerate() {
+  const clientId = document.getElementById('sm-gen-client').value;
+  const dateFrom = document.getElementById('sm-gen-from').value;
+  const dateTo = document.getElementById('sm-gen-to').value;
+  if (!clientId || !dateFrom || !dateTo) { UI.toast('Fill in the required fields','warning'); return; }
+  if (dateTo < dateFrom) { UI.toast('Date To must be on or after Date From','warning'); return; }
+  const units = allSeismicUnits.filter(u => u.client_id === clientId);
+  if (!units.length) { UI.toast('No devices registered for this client yet','warning'); return; }
+  UI.loading(true, 'Generating...');
+  try {
+    const allBatches = await DB.read('seismicBatchesDB', true);
+    const dup = allBatches.find(b => b.client_id===clientId && b.date_from===dateFrom && b.date_to===dateTo);
+    if (dup) { UI.toast('A batch for this client and date range already exists','warning'); UI.loading(false); return; }
+    const filename = `${sanitizeFilename(clientName(clientId))}_SEISMIC_${dateFrom}_to_${dateTo}`;
+    const rows = units.map(u => ({
+      unit_id: u.id, floor: u.floor, location: u.location||'',
+      date_checked: '', ups_status: 'na', condition: 'good', remarks: ''
+    }));
+    await DB.withPath('preventive/db/seismic_reports', async () => {
+      await DB.read(filename, true);
+      await DB.write(filename, rows, `Generate Seismic batch ${filename}`);
+    });
+    await DB.insert('seismicBatchesDB', {
+      id: DB.nextId(allBatches,'id','SMBATCH'), client_id: clientId, date_from: dateFrom, date_to: dateTo,
+      filename, created_by: user.username, created_at: new Date().toISOString().split('T')[0]
+    });
+    UI.toast(`Generated ✅ (${rows.length} device${rows.length===1?'':'s'})`,'success');
+    UI.closeModal('sm-generate-modal');
+    sessionStorage.removeItem('preventive_sm_batch_id');
+    switchTab('tab-sm-log', document.querySelector('.nav-item[data-tab="tab-sm-log"]'));
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Inspection Log: list of generated batches ----
+async function loadSmBatches() {
+  UI.loading(true, 'Loading inspection batches...');
+  try {
+    allSmBatches = await DB.read('seismicBatchesDB', true);
+    const sel = document.getElementById('sm-batch-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterSmBatchList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterSmBatchList() {
+  const client = document.getElementById('sm-batch-filter-client').value;
+  const q = (document.getElementById('sm-batch-list-search').value || '').trim().toLowerCase();
+  let rows = allSmBatches;
+  if (client) rows = rows.filter(b => b.client_id === client);
+  if (q) {
+    rows = rows.filter(b =>
+      clientName(b.client_id).toLowerCase().includes(q) ||
+      (b.date_from||'').toLowerCase().includes(q) ||
+      (b.date_to||'').toLowerCase().includes(q) ||
+      UI.dateStr(b.date_from).toLowerCase().includes(q) ||
+      UI.dateStr(b.date_to).toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || (b.date_from||'').localeCompare(a.date_from||''));
+  renderSmBatchList(rows);
+}
+function renderSmBatchList(rows) {
+  document.getElementById('sm-batch-tbody').innerHTML = rows.map(b => `<tr>
+    <td>${clientName(b.client_id)}</td>
+    <td>${UI.dateStr(b.date_from)}</td>
+    <td>${UI.dateStr(b.date_to)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="viewSmBatch('${b.id}')" title="View">👁</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadSmBatch('${b.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSmBatch('${b.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No generated inspections yet — use "Generate Inspection" in Registry Units</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function deleteSmBatch(id) {
+  UI.confirm('Delete this generated inspection from the list? Its report file stays in the repository but will no longer appear here.', async () => {
+    UI.loading(true);
+    try { await DB.remove('seismicBatchesDB', r=>r.id===id); UI.toast('Deleted','success'); await loadSmBatches(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Inspection Log: one batch's rows (view + edit) ----
+async function viewSmBatch(id) {
+  const batch = allSmBatches.find(b=>b.id===id); if (!batch) return;
+  currentSmBatch = batch;
+  UI.loading(true, 'Loading batch...');
+  try {
+    currentSmBatchRows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(batch.filename, true));
+    document.getElementById('sm-batch-detail-title').textContent = `${clientName(batch.client_id)} — ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}`;
+    document.getElementById('sm-batch-detail-search').value = '';
+    populateSmBatchDetailFloorFilter();
+    filterSmBatchDetail();
+    document.getElementById('sm-batch-list-view').style.display = 'none';
+    document.getElementById('sm-batch-detail-view').style.display = '';
+    document.getElementById('sm-add-item-btn').style.display = '';
+    sessionStorage.setItem('preventive_sm_batch_id', id);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function backToSmBatchList() {
+  currentSmBatch = null; currentSmBatchRows = [];
+  document.getElementById('sm-batch-detail-view').style.display = 'none';
+  document.getElementById('sm-batch-list-view').style.display = '';
+  document.getElementById('sm-add-item-btn').style.display = 'none';
+  sessionStorage.removeItem('preventive_sm_batch_id');
+}
+function populateSmBatchDetailFloorFilter() {
+  const sel = document.getElementById('sm-batch-detail-filter-floor');
+  const cur = sel.value;
+  const floors = [...new Set(currentSmBatchRows.map(r => r.floor).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+  sel.innerHTML = '<option value="">All Floors</option>' + floors.map(f => `<option value="${f}">${f}</option>`).join('');
+  sel.value = cur;
+}
+function filterSmBatchDetail() {
+  const condition = document.getElementById('sm-batch-detail-filter-status').value;
+  const floor = document.getElementById('sm-batch-detail-filter-floor').value;
+  const q = (document.getElementById('sm-batch-detail-search').value || '').trim().toLowerCase();
+  let rows = currentSmBatchRows;
+  if (condition === 'exceptions') rows = rows.filter(r => SM_EXCEPTION_CONDITIONS.includes(r.condition));
+  else if (condition) rows = rows.filter(r => r.condition === condition);
+  if (floor) rows = rows.filter(r => r.floor === floor);
+  if (q) {
+    rows = rows.filter(r =>
+      (r.floor||'').toLowerCase().includes(q) ||
+      (r.location||'').toLowerCase().includes(q) ||
+      (r.remarks||'').toLowerCase().includes(q)
+    );
+  }
+  renderSmBatchDetail(rows);
+}
+function renderSmBatchDetail(rows) {
+  rows = rows || currentSmBatchRows;
+  smFilteredRows = rows;
+  document.getElementById('sm-tbody').innerHTML = rows.map(r => `<tr>
+    <td class="mono sticky-col">${r.floor}</td>
+    <td>${UI.dateStr(r.date_checked)}</td>
+    <td>${r.location||'—'}</td>
+    <td>${smUpsLabel(r.ups_status)}</td>
+    <td>${smConditionSelect(r.unit_id, r.condition)}</td>
+    <td>${r.remarks||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="editSeismic('${r.unit_id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSeismicRow('${r.unit_id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No devices found</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function editSeismic(unitId) {
+  const r = currentSmBatchRows.find(x=>x.unit_id===unitId); if (!r) return;
+  editSeismicId = unitId;
+  document.getElementById('smf-date').value = r.date_checked || new Date().toISOString().split('T')[0];
+  document.getElementById('smf-ups').value = r.ups_status || 'na';
+  document.getElementById('smf-condition').value = r.condition || 'good';
+  document.getElementById('smf-remarks').value = r.remarks || '';
+  UI.openModal('sm-modal');
+}
+async function saveSeismic() {
+  if (!currentSmBatch) return;
+  const data = {
+    date_checked: document.getElementById('smf-date').value,
+    ups_status: document.getElementById('smf-ups').value,
+    condition: document.getElementById('smf-condition').value,
+    remarks: document.getElementById('smf-remarks').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    await DB.withPath('preventive/db/seismic_reports', () => DB.update(currentSmBatch.filename, r=>r.unit_id===editSeismicId, data));
+    currentSmBatchRows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(currentSmBatch.filename, true));
+    await DB.update('seismicUnitsDB', r=>r.id===editSeismicId, { problem_desc: data.remarks });
+    allSeismicUnits = await DB.read('seismicUnitsDB', true);
+    UI.toast('Updated ✅','success');
+    UI.closeModal('sm-modal');
+    filterSmBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteSeismicRow(unitId) {
+  if (!currentSmBatch) return;
+  UI.confirm('Delete this device? It will be removed from this inspection and from Registry Units, so it won\'t appear in future generated inspections either.', async () => {
+    UI.loading(true);
+    try {
+      await DB.withPath('preventive/db/seismic_reports', () => DB.remove(currentSmBatch.filename, r=>r.unit_id===unitId));
+      await DB.remove('seismicUnitsDB', r=>r.id===unitId);
+      currentSmBatchRows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(currentSmBatch.filename, true));
+      allSeismicUnits = await DB.read('seismicUnitsDB', true);
+      UI.toast('Deleted','success');
+      populateSmBatchDetailFloorFilter();
+      filterSmBatchDetail();
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+function openAddSmItem() {
+  if (!currentSmBatch) return;
+  document.getElementById('smai-floor').value = '';
+  document.getElementById('smai-location').value = '';
+  document.getElementById('smai-date').value = '';
+  document.getElementById('smai-ups').value = 'na';
+  document.getElementById('smai-condition').value = 'good';
+  document.getElementById('smai-remarks').value = '';
+  UI.openModal('add-sm-item-modal');
+}
+async function saveAddSmItem() {
+  if (!currentSmBatch) return;
+  const floor = document.getElementById('smai-floor').value.trim();
+  if (!floor) { UI.toast('Fill in the required fields','warning'); return; }
+  const location = document.getElementById('smai-location').value.trim();
+  UI.loading(true,'Adding...');
+  try {
+    const allUnits = await DB.read('seismicUnitsDB', true);
+    const newUnit = {
+      id: DB.nextId(allUnits,'id','SMUNIT'), client_id: currentSmBatch.client_id,
+      floor, location,
+      problem_desc: document.getElementById('smai-remarks').value.trim(),
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    await DB.insert('seismicUnitsDB', newUnit);
+    allSeismicUnits = [...allUnits, newUnit];
+    await DB.withPath('preventive/db/seismic_reports', () => DB.insert(currentSmBatch.filename, {
+      unit_id: newUnit.id, floor, location,
+      date_checked: document.getElementById('smai-date').value,
+      ups_status: document.getElementById('smai-ups').value,
+      condition: document.getElementById('smai-condition').value,
+      remarks: document.getElementById('smai-remarks').value.trim()
+    }));
+    currentSmBatchRows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(currentSmBatch.filename, true));
+    UI.toast('Added ✅','success');
+    UI.closeModal('add-sm-item-modal');
+    populateSmBatchDetailFloorFilter();
+    filterSmBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- AI-generated Summary & Recommendation -- stored as its own plain
+// text file (preventive/db/seismic_reports/<filename>.summary.txt),
+// never pipe-delimited, so a multi-sentence paragraph can't corrupt a
+// row the way embedding it in seismicAccomplishmentReportsDB.txt could.
+// Generated once (on Generate Report, or on demand via "Regenerate with
+// AI"), always editable, and only written on an explicit Save -- Print/
+// Download read back whatever was last saved, never regenerate live. ----
+function smSummaryPath(filename) { return `preventive/db/seismic_reports/${filename}.summary.txt`; }
+async function readSmSummaryFile(filename) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${smSummaryPath(filename)}?ref=${branch}`;
+  const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+  if (!res.ok) return '';
+  return (await res.text()).trim();
+}
+async function writeSmSummaryFile(filename, text) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const path = smSummaryPath(filename);
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+  let sha;
+  const existing = await fetch(`${url}?ref=${branch}`, { headers });
+  if (existing.ok) sha = (await existing.json()).sha;
+  const body = { message: `Update seismic report summary for ${filename}`, content: btoa(unescape(encodeURIComponent(text))), branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Save error ${res.status}`);
+  }
+}
+const SM_AI_SYSTEM_PROMPT = `Ikaw ay isang inspection engineer na sumusulat ng maikling summary paragraph at recommendation para sa isang Seismic Preventive Maintenance accomplishment report. Sumulat ka base LAMANG sa ibinigay na inspection data -- huwag mag-imbento ng detalye. Sumulat ng 1 hanggang 2 maikling paragraph: una, buod ng kalagayan ng mga seismic monitoring device sa lahat ng floor na na-inspect; pangalawa, malinaw na rekomendasyon (hal. "Continue regular monthly maintenance" kung maayos lahat, o kung may problema, partikular na aksyon gaya ng "Replace the defective UPS on the 15th floor"). Plain text lang ang isusulat mo, walang markdown, walang bullet points, propesyonal ang tono, Ingles o Taglish.`;
+function buildSmAiUserPrompt(batch, rows) {
+  const lines = rows.map(r => `- Floor ${r.floor}${r.location?` (${r.location})`:''}: UPS status = ${smUpsLabel(r.ups_status)}, Condition = ${smConditionLabel(r.condition)}${r.remarks?`, Remarks: ${r.remarks}`:''}`);
+  return `Client: ${clientName(batch.client_id)}\nInspection period: ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}\n\nPer-floor results:\n${lines.join('\n')}`;
+}
+async function tryGenerateSmAiDraft(report) {
+  try {
+    const data = await getSmBatchAndRowsForReport(report.id);
+    if (!data) return '';
+    if (typeof AIAssistant === 'undefined' || !AIAssistant.askAI) {
+      UI.toast('AI assistant is not available on this page (check js/config-ai.js)','warning');
+      return '';
+    }
+    return await AIAssistant.askAI(SM_AI_SYSTEM_PROMPT, buildSmAiUserPrompt(data.batch, data.rows));
+  } catch(e) {
+    UI.toast('Hindi na-generate ang AI draft: '+e.message,'warning');
+    return '';
+  }
+}
+async function openSmAiSummaryModal(reportId, autoGenerateIfEmpty) {
+  smAiSummaryReportId = reportId;
+  const report = allSmAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return; }
+  document.getElementById('sm-ai-summary-text').value = '';
+  UI.openModal('sm-ai-summary-modal');
+  UI.loading(true, 'Loading summary...');
+  try {
+    let text = await readSmSummaryFile(report.filename);
+    if (!text && autoGenerateIfEmpty) {
+      UI.loading(true, 'Generating AI draft...');
+      text = await tryGenerateSmAiDraft(report);
+    }
+    document.getElementById('sm-ai-summary-text').value = text || '';
+  } catch(e) {
+    UI.toast('Error loading summary: '+e.message,'error');
+  }
+  UI.loading(false);
+}
+async function regenerateSmAiSummary() {
+  const report = allSmAccomplishmentReports.find(r => r.id === smAiSummaryReportId);
+  if (!report) return;
+  const btn = document.getElementById('sm-ai-regenerate-btn');
+  btn.disabled = true; btn.textContent = '🤖 Generating...';
+  try {
+    const text = await tryGenerateSmAiDraft(report);
+    if (text) document.getElementById('sm-ai-summary-text').value = text;
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Regenerate with AI';
+  }
+}
+async function saveSmAiSummary() {
+  const report = allSmAccomplishmentReports.find(r => r.id === smAiSummaryReportId);
+  if (!report) return;
+  const text = document.getElementById('sm-ai-summary-text').value;
+  UI.loading(true, 'Saving...');
+  try {
+    await writeSmSummaryFile(report.filename, text);
+    UI.toast('Saved ✅','success');
+    UI.closeModal('sm-ai-summary-modal');
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function getSmSummaryForBatch(batchId) {
+  if (!allSmAccomplishmentReports.length) allSmAccomplishmentReports = await DB.read('seismicAccomplishmentReportsDB', true);
+  const report = allSmAccomplishmentReports.find(r => r.batch_id === batchId);
+  if (!report) return '';
+  return await readSmSummaryFile(report.filename).catch(() => '');
+}
+
+// ---- Report generation (Word-compatible HTML) ----
+const SM_PRINT_CONDITION_COLOR = { good: '#2e7d32', for_repair: '#e8a33d', for_replacement: '#c62828' };
+function smConditionBadgeHtml(condition) {
+  const bg = SM_PRINT_CONDITION_COLOR[condition] || '#9e9e9e';
+  return `<span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${bg};color:#fff;font-weight:600;font-size:10px">${smConditionLabel(condition)}</span>`;
+}
+function smReportTableRows(rows, remarksLabel) {
+  return `<table style="margin-bottom:24px">
+  <tbody>
+  <tr class="fe-report-head"><td>Floor</td><td>Location</td><td>Date Checked</td><td>UPS Status</td><td>Condition</td><td>${remarksLabel}</td></tr>
+  ${rows.map(r=>`<tr><td>${r.floor}</td><td>${r.location||''}</td><td>${UI.dateStr(r.date_checked)}</td><td>${smUpsLabel(r.ups_status)}</td><td style="text-align:center">${smConditionBadgeHtml(r.condition)}</td><td>${r.remarks||''}</td></tr>`).join('')}
+  </tbody>
+  </table>`;
+}
+async function buildSeismicCoverPageHtml(batch, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo   = globalConfigValue(cfg, 'logo');
+  const companyName   = globalConfigValue(cfg, 'company_name');
+  const companyAddr   = globalConfigValue(cfg, 'address');
+  const companyPhones = [globalConfigValue(cfg, 'contact_number'), globalConfigValue(cfg, 'telephone')].filter(Boolean).join(' / ');
+  const monthNum = parseInt((batch.date_from || '').slice(5, 7), 10);
+  const year = (batch.date_from || '').slice(0, 4);
+  const cp = allClientPreventives.find(cp => cp.client_id === batch.client_id && cp.preventive_type === 'seismic');
+  const frequency = cp?.frequency ? cp.frequency.toUpperCase() : '';
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const photoUrl = client?.photo ? siteUrl('preventive/' + client.photo) : '';
+  const logoBox  = 'width="193" height="73" style="width:2.01in;height:0.76in;object-fit:contain;margin-bottom:8px"';
+  const photoBox = 'width="263" height="400" style="width:2.74in;height:4.17in;object-fit:cover;border-radius:6px;margin-bottom:16px"';
+  return `
+  <div class="fe-cover" style="text-align:center;padding-top:30px">
+    ${logoUrl ? `<img src="${logoUrl}" ${logoBox}><br>` : ''}
+    ${companyName ? `<div style="font-weight:700;font-size:13px">${companyName}</div>` : ''}
+    ${companyAddr ? `<div style="font-size:11px;margin-top:2px">${companyAddr}</div>` : ''}
+    ${companyPhones ? `<div style="font-size:11px">Tel no: ${companyPhones}</div>` : ''}
+    <div style="color:#d32f2f;font-weight:700;font-size:22px;letter-spacing:.5px;margin:36px 0 8px">PREVENTIVE MAINTENANCE</div>
+    <div style="font-size:14px;margin-bottom:28px">Inspection Report of seismic monitoring devices</div>
+    ${frequency ? `<div style="font-weight:700;font-size:14px">${frequency}</div>` : ''}
+    <div style="font-size:13px;margin-bottom:28px">${MONTH_NAMES[monthNum] || ''} ${year}</div>
+    ${photoUrl ? `<img src="${photoUrl}" ${photoBox}><br>` : ''}
+    <div style="font-weight:700;font-size:16px;text-transform:uppercase">${client ? client.client_name : ''}</div>
+    ${client?.address ? `<div style="font-size:12px;color:#555;margin-top:4px">${client.address}</div>` : ''}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+function smConditionTableHtml(rows) {
+  const floors = [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const bodyRows = floors.map(f => {
+    const floorRows = rows.filter(r => r.floor === f);
+    const cells = SM_CONDITION_KEYS.map(key => floorRows.filter(r => r.condition === key).length);
+    return `<tr><td>${f}</td>${cells.map(c => `<td style="text-align:center">${c}</td>`).join('')}</tr>`;
+  }).join('');
+  return `
+  <table>
+    <tbody>
+    <tr><td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Floor</td>${SM_CONDITION_LABELS.map(l => `<td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">${l}</td>`).join('')}</tr>
+    ${bodyRows}
+    </tbody>
+  </table>`;
+}
+async function buildSeismicDashboardPageHtml(batch, rows, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo = globalConfigValue(cfg, 'logo');
+  const companyAddr = globalConfigValue(cfg, 'address');
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const logoHtml = logoUrl
+    ? `<img src="${logoUrl}" width="115" height="43" style="width:1.2in;height:0.45in;object-fit:contain">`
+    : '';
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+    <div>
+      ${logoHtml}
+      ${companyAddr ? `<div style="font-size:11px;margin-top:4px">Address: ${companyAddr}</div>` : ''}
+      ${client ? `<div style="font-size:11px">Client: ${client.client_name}</div>` : ''}
+    </div>
+    <div style="font-size:18px;font-weight:700;text-align:center">Dashboard</div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      Date start: ${UI.dateStr(batch.date_from)}<br>Date Finished: ${UI.dateStr(batch.date_to)}
+    </div>
+  </div>
+  <div class="fe-dash-compact">
+  ${smConditionTableHtml(rows)}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+function smSummarySectionHtml(summaryText) {
+  if (!summaryText) return '';
+  const paragraphs = summaryText.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+  const body = paragraphs.map(p => `<p style="margin-bottom:10px;text-align:justify">${p.replace(/\n/g,'<br>')}</p>`).join('');
+  return `
+  <div style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.5px">Summary &amp; Recommendation</div>
+  <div style="font-size:11px;margin-bottom:20px">${body}</div>`;
+}
+async function buildSeismicReportHtml(batch, rows, summaryText) {
+  batch = batch || currentSmBatch;
+  rows = rows || smFilteredRows || [];
+  const client   = batch ? clientName(batch.client_id) : '';
+  const monthNum = batch ? parseInt((batch.date_from||'').slice(5,7), 10) : null;
+  const year     = batch ? (batch.date_from||'').slice(0,4) : '';
+  const good      = rows.filter(r => r.condition === 'good');
+  const exceptions = rows.filter(r => r.condition !== 'good');
+  const cfg = await readGlobalConfig().catch(() => []);
+  const coverPage = await buildSeismicCoverPageHtml(batch, cfg);
+  const dashboardPage = await buildSeismicDashboardPageHtml(batch, rows, cfg);
+  const dateRangeHtml = `
+  <p style="text-align:right;font-size:11px;color:#64748b;margin-bottom:16px">
+    Date Start: ${UI.dateStr(batch?.date_from)}<br>Date Finished: ${UI.dateStr(batch?.date_to)}
+  </p>`;
+  const exceptionsSection = exceptions.length ? `
+  ${dateRangeHtml}
+  <div style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.5px">Devices For Repair or Replacement</div>
+  ${smReportTableRows(exceptions, 'Remarks')}` : '';
+  const pageBreakHtml = '<br clear="all" style="mso-special-character:line-break;page-break-before:always">';
+  const goodSection = good.length ? `
+  ${exceptions.length ? pageBreakHtml : ''}
+  ${dateRangeHtml}
+  <div style="background:#d32f2f;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:10px;letter-spacing:.5px">ALL GOOD SEISMIC DEVICE RECORD SHEET</div>
+  <p style="text-align:center;font-weight:700;margin-bottom:2px">Preventive Maintenance of ${MONTH_NAMES[monthNum]||''} ${year}</p>
+  <p style="text-align:center;font-weight:700;color:#b8860b;margin-bottom:12px">${client}</p>
+  ${smReportTableRows(good, 'Remarks')}` : '';
+  const summarySection = summaryText ? `${pageBreakHtml}${smSummarySectionHtml(summaryText)}` : '';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Seismic Report</title>
+  <style>
+    @page Section1{size:8.5in 11in;margin:1.0in 0.5in 1.0in 0.8in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0}
+    div.Section1{page:Section1}
+    body{font-family:Arial,sans-serif;padding:0;color:#1e293b;margin:0}
+    p{margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    td{border:1px solid #cbd5e1;padding:4px 8px;text-align:left;vertical-align:middle;margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0;line-height:1.2;mso-line-height-rule:exactly}
+    .fe-report-head td{background:#6b1e1e;color:#fff;font-weight:700;text-align:center}
+    tbody tr:nth-child(even){background:#f5f5f5}
+    .fe-dash-compact table{font-size:9px}
+    .fe-dash-compact td{padding:2px 4px}
+  </style></head><body>
+  <div class="Section1">
+  ${coverPage}
+  ${dashboardPage}
+  ${exceptionsSection}
+  ${goodSection}
+  ${summarySection}
+  <p style="font-size:10px;color:#94a3b8;margin-top:16px">Generated: ${new Date().toLocaleString('en-PH')}</p>
+  </div>
+  </body></html>`;
+}
+async function printSmReportHtml(batch, rows, summaryText) {
+  if (!rows.length) { UI.toast('No records to print','warning'); return; }
+  const win = window.open('', '_blank');
+  win.document.write(await buildSeismicReportHtml(batch, rows, summaryText));
+  win.document.close();
+  setTimeout(() => { win.focus(); win.print(); }, 300);
+}
+async function printSeismic() {
+  const summaryText = currentSmBatch ? await getSmSummaryForBatch(currentSmBatch.id).catch(() => '') : '';
+  await printSmReportHtml(currentSmBatch, smFilteredRows, summaryText);
+}
+async function downloadSmReport(batch, rows, filenameOverride, summaryText) {
+  if (!rows.length) { UI.toast('No records to download','warning'); return; }
+  const blob = new Blob(['﻿', await buildSeismicReportHtml(batch, rows, summaryText)], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filenameOverride || (batch ? batch.filename : 'Seismic_Report_' + new Date().toISOString().split('T')[0])}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+async function downloadSeismic() {
+  const summaryText = currentSmBatch ? await getSmSummaryForBatch(currentSmBatch.id).catch(() => '') : '';
+  await downloadSmReport(currentSmBatch, smFilteredRows, undefined, summaryText);
+}
+async function downloadSmBatch(id) {
+  const batch = allSmBatches.find(b=>b.id===id); if (!batch) return;
+  UI.loading(true, 'Preparing download...');
+  try {
+    const rows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(batch.filename, true));
+    const summaryText = await getSmSummaryForBatch(batch.id).catch(() => '');
+    await downloadSmReport(batch, rows, undefined, summaryText);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Accomplishment Reports ----
+async function generateSmAccomplishmentReport() {
+  if (!currentSmBatch) return;
+  if (!currentSmBatchRows.length) { UI.toast('No records in this batch to generate a report from','warning'); return; }
+  UI.loading(true, 'Generating report...');
+  let report;
+  try {
+    const all = await DB.read('seismicAccomplishmentReportsDB', true);
+    report = all.find(r => r.batch_id === currentSmBatch.id);
+    if (report) {
+      allSmAccomplishmentReports = all;
+      UI.toast(`Already generated (${report.filename}.doc) — see the Report tab`,'info', 4000);
+    } else {
+      const year  = currentSmBatch.date_from.slice(0,4);
+      const month = currentSmBatch.date_from.slice(5,7);
+      report = {
+        id: DB.nextId(all, 'id', 'SMRPT'),
+        batch_id: currentSmBatch.id, client_id: currentSmBatch.client_id,
+        year, month,
+        filename: `${year}-${month}-${slugify(clientName(currentSmBatch.client_id))}-seismic-report`,
+        created_by: user.username,
+        created_at: new Date().toISOString().split('T')[0]
+      };
+      await DB.insert('seismicAccomplishmentReportsDB', report);
+      allSmAccomplishmentReports = [...all, report];
+      UI.toast('Report generated ✅ — see the Report tab','success');
+    }
+  } catch(e) { UI.loading(false); UI.toast('Error: '+e.message,'error'); return; }
+  UI.loading(false);
+  await openSmAiSummaryModal(report.id, true);
+}
+async function loadSmAccomplishmentReports() {
+  UI.loading(true, 'Loading reports...');
+  try {
+    allSmAccomplishmentReports = await DB.read('seismicAccomplishmentReportsDB', true);
+    const sel = document.getElementById('sm-report-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterSmReportList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterSmReportList() {
+  const client = document.getElementById('sm-report-filter-client').value;
+  const q = (document.getElementById('sm-report-list-search').value || '').trim().toLowerCase();
+  let rows = allSmAccomplishmentReports;
+  if (client) rows = rows.filter(r => r.client_id === client);
+  if (q) {
+    rows = rows.filter(r =>
+      clientName(r.client_id).toLowerCase().includes(q) ||
+      (r.filename||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => `${b.year}${b.month}`.localeCompare(`${a.year}${a.month}`) || (b.created_at||'').localeCompare(a.created_at||''));
+  renderSmReportList(rows);
+}
+function renderSmReportList(rows) {
+  document.getElementById('sm-report-tbody').innerHTML = rows.map(r => `<tr>
+    <td>${clientName(r.client_id)}</td>
+    <td>${MONTH_NAMES[parseInt(r.month,10)] || r.month} ${r.year}</td>
+    <td class="mono">${r.filename}.doc</td>
+    <td>${UI.dateStr(r.created_at)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="openSmAiSummaryModal('${r.id}', false)" data-perm="edit" title="Edit Summary &amp; Recommendation">🤖</button>
+      <button class="btn btn-ghost btn-sm" onclick="printSmAccomplishmentReport('${r.id}')" title="Print">🖨</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadSmAccomplishmentReport('${r.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteSmAccomplishmentReport('${r.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No generated reports yet — use "Generate Report" in Inspection Log</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+async function getSmBatchAndRowsForReport(reportId) {
+  const report = allSmAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return null; }
+  if (!allSmBatches.length) allSmBatches = await DB.read('seismicBatchesDB', true);
+  const batch = allSmBatches.find(b => b.id === report.batch_id);
+  if (!batch) { UI.toast('The underlying inspection batch for this report no longer exists','error'); return null; }
+  const rows = await DB.withPath('preventive/db/seismic_reports', () => DB.read(batch.filename, true));
+  return { batch, rows, report };
+}
+async function printSmAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing report...');
+  try {
+    const data = await getSmBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readSmSummaryFile(data.report.filename).catch(() => '');
+      await printSmReportHtml(data.batch, data.rows, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function downloadSmAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing download...');
+  try {
+    const data = await getSmBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readSmSummaryFile(data.report.filename).catch(() => '');
+      await downloadSmReport(data.batch, data.rows, data.report.filename, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteSmAccomplishmentReport(id) {
+  UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
+    UI.loading(true);
+    try { await DB.remove('seismicAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadSmAccomplishmentReports(); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });

@@ -260,6 +260,13 @@
     throw lastErr || new Error('Walang configured na provider.');
   }
 
+  // Exposed so a page's own script can reuse the same Groq/Gemini proxy
+  // call for its own one-off text generation (e.g. a report's AI-drafted
+  // summary) without duplicating callViaProxy/provider-fallback logic --
+  // this widget's own chat flow still calls askAI() directly above, this
+  // is purely for other scripts on the same page.
+  window.AIAssistant = { askAI };
+
   // ---- widget UI ----
   const STYLE = `
     .ai-asst-bubble {
