@@ -1,0 +1,4 @@
+unit_id|floor|location|date_checked|ups_status|condition|remarks
+SMUNIT001|27F|TTC Room||na|good|
+SMUNIT002|15F|TTC Room||na|good|
+SMUNIT003|Basement 2|TTC Room||na|good|
