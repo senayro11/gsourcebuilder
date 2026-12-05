@@ -1,0 +1,3 @@
+Based on the seismic preventive maintenance conducted at Diamond Hotel Philippines from December 1 to December 31, 2026, the overall condition of the seismic monitoring devices across the inspected floors is generally good, except for the unit at the 27th Floor TTC Room where the UPS battery mode is defective. 
+
+It is recommended to replace the defective UPS on the 27th Floor to ensure uninterrupted backup power for the seismic monitoring equipment, while continuing regular maintenance for the units on the 15th Floor and Basement 2.
