@@ -1,0 +1,4 @@
+unit_id|floor|location|date_checked|ups_status|condition|remarks
+SMUNIT001|27F|TTC Room|2026-12-05|defective|good|Battery mode is not working
+SMUNIT002|15F|TTC Room|2026-12-05|good|good|
+SMUNIT003|Basement 2|TTC Room|2026-12-05|good|good|
