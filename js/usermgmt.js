@@ -263,7 +263,14 @@ const UserMgmt = (() => {
         // system it was originally created in.
         const existing = allAcc.find(u => u.username === editUsername);
         const overrides = Auth.parseSystemRoles(existing?.system_roles);
-        overrides[currentSystem] = role;
+        // Only pin an explicit override here when the admin actually
+        // picked a DIFFERENT role than what this account currently
+        // resolves to in this system -- saving any other field (email,
+        // status) must never silently stamp whatever the Role dropdown
+        // happened to show as a permanent override, which would
+        // otherwise diverge this account from its flat role here forever
+        // after, even though nobody meant to change it.
+        if (role !== Auth.roleForSystem(existing, currentSystem)) overrides[currentSystem] = role;
         const systemRolesStr = Object.entries(overrides).map(([s,r]) => `${s}:${r}`).join(',');
         const updates = { full_name:fullName, email, status, system_roles: systemRolesStr };
         if (hashed) updates.password_hash = hashed;

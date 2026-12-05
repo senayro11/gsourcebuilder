@@ -4180,7 +4180,13 @@ async function saveUser(){
         const existing=all.find(u=>u.username===editUserId);
         const overrides={};
         String(existing?.system_roles||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(pair=>{const[sys,ro]=pair.split(':').map(s=>s.trim());if(sys&&ro)overrides[sys]=ro;});
-        overrides.attendance=role;
+        // Only pin an explicit HR override when the admin actually picked
+        // a DIFFERENT role than what this account currently resolves to --
+        // saving any other field here (email, Linked Employee, status)
+        // must never silently stamp whatever the Role dropdown happened
+        // to show as a permanent override, which would otherwise diverge
+        // this account from its flat role in HR forever after.
+        if(role!==roleForAttendance(existing))overrides.attendance=role;
         const systemRolesStr=Object.entries(overrides).map(([s,ro])=>`${s}:${ro}`).join(',');
         const updates={full_name:fullName,email:document.getElementById('uf-email').value,status,employee_id:empId,system_roles:systemRolesStr};
         if(hashed)updates.password_hash=hashed;
