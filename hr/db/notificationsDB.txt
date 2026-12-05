@@ -6,3 +6,4 @@ NOTIF004|all||announcement|Announcement Posted|Company Picnic announcement has b
 NOTIF005|admin||attendance|Late Arrival|Red Matienzo arrived late today|ATT026|true|2026-07-31
 NOTIF006|admin||attendance|Late Arrival|Red Matienzo arrived late today|ATT027|false|2026-10-01
 NOTIF007|admin||attendance|Late Arrival|Red Matienzo arrived late today|ATT027|false|2026-10-01
+NOTIF008|all||announcement|Announcement Posted|Dd|ANN004|false|2026-12-05
