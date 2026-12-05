@@ -310,13 +310,205 @@
         <p>Configuration for this preventive type is coming soon.</p>
       </div></div>
     </div>
-    <div class="tab-pane" id="tab-firehose">
-      <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>🚿 Fire Hose &amp; Cabinet</h1></div></div>
-      <div class="card"><div class="empty-state">
-        <div class="icon">🚿</div>
-        <h3>Fire Hose &amp; Cabinet Preventive Maintenance</h3>
-        <p>Configuration for this preventive type is coming soon.</p>
-      </div></div>
+    <!-- Fire Hose & Cabinet: Dashboard -- same cards+charts pattern as
+         Fire Extinguisher's own dashboard. -->
+    <div class="tab-pane" id="tab-fh-dashboard">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>🏠 Fire Hose &amp; Cabinet Dashboard</h1></div>
+      </div>
+      <div class="stats-grid" id="fh-dashboard-stats"></div>
+
+      <div class="page-header-row" style="margin-bottom:16px;margin-top:24px">
+        <div class="page-header"><h1 style="font-size:18px">📊 Status Overview</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fh-dash-filter-client" onchange="onFhDashboardClientChange()"><option value="">All Clients</option></select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date From</label>
+            <input type="date" id="fh-dash-filter-from" onchange="applyFhDashboardFilter()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date To</label>
+            <input type="date" id="fh-dash-filter-to" onchange="applyFhDashboardFilter()">
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="clearFhDashboardFilter()">✕ Clear</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">Status Breakdown</div>
+          <div id="fh-dash-chart-summary" style="font-size:12px;color:var(--text2);margin-bottom:12px"></div>
+          <canvas id="fh-dash-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Fire Hose Cabinets Per Floor</div>
+          <canvas id="fh-dash-floor-chart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Status Per Floor</div>
+          <canvas id="fh-dash-state-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Count of Nozzle Type</div>
+          <canvas id="fh-dash-type-chart" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚠️ All Problem Units in Range</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Cabinet No.</th><th>Floor</th><th>Location</th><th>Status</th><th>Problem Desc</th><th>Date Checked</th></tr></thead>
+            <tbody id="fh-dash-exceptions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fire Hose & Cabinet: Registry Units -- the physical cabinets per
+         client, set up once (cabinet no./floor/location/hose length &
+         diameter/nozzle type). -->
+    <div class="tab-pane" id="tab-fh-units">
+      <div class="page-header-row" style="margin-bottom:16px" id="fh-unit-title-row">
+        <div class="page-header"><h1>📋 Registry Units</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fh-unit-filter-client" class="unit-filter-client-select" onchange="filterFhUnits()"><option value="">All Clients</option></select>
+          </div>
+          <button class="btn btn-ghost" style="height:37px;padding:0 20px" onclick="openFhGenerateModal()" data-perm="create">🔄 Generate Inspection</button>
+        </div>
+        <div style="display:flex;gap:8px" id="fh-unit-add-slot-actions">
+          <button class="btn btn-primary" style="height:37px;padding:0 20px" id="fh-unit-add-btn" onclick="openAddFhUnit()" data-perm="create">+ Add Unit</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Registered Units</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="fh-unit-filter-floor" onchange="filterFhUnits()" style="width:140px"><option value="">All Floors</option></select>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="fh-unit-search" placeholder="Search cabinet no, floor, location..." oninput="filterFhUnits()">
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Cabinet No.</th><th>Floor</th><th>Location</th><th>Hose Length (m)</th><th>Hose Diameter</th><th>Nozzle Type</th><th>Problem Desc</th><th>Actions</th></tr></thead>
+            <tbody id="fh-unit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fire Hose & Cabinet: Inspection Log -- generated batches, same
+         list+detail pattern as Fire Extinguisher's. -->
+    <div class="tab-pane" id="tab-fh-log">
+      <div class="page-header-row" style="margin-bottom:16px" id="fh-log-title-row">
+        <div class="page-header"><h1>📝 Inspection Log</h1></div>
+      </div>
+
+      <div id="fh-batch-list-view">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fh-batch-filter-client" style="width:240px" onchange="filterFhBatchList()"><option value="">All Clients</option></select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Generated Inspections</span>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="fh-batch-list-search" placeholder="Search client, date..." oninput="filterFhBatchList()">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Client</th><th>Date From</th><th>Date To</th><th>Actions</th></tr></thead>
+              <tbody id="fh-batch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="fh-batch-detail-view" style="display:none">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <button class="btn btn-ghost btn-sm" onclick="backToFhBatchList()">← Back to Inspection Log</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="fh-add-slot-actions">
+            <button class="btn btn-ghost btn-sm" onclick="printFireHose()">🖨 Print</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadFireHose()">⬇ Download</button>
+            <button class="btn btn-success btn-sm" onclick="generateFhAccomplishmentReport()" data-perm="edit">📄 Generate Report</button>
+            <button class="btn btn-primary btn-sm" id="fh-add-item-btn" onclick="openAddFhItem()" data-perm="edit" style="display:none">+ Add</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="fh-batch-detail-title">Batch</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="fe-status-floor-row" style="display:flex;gap:8px">
+                <select id="fh-batch-detail-filter-status" onchange="filterFhBatchDetail()" style="flex:1;min-width:0">
+                  <option value="">All Statuses</option>
+                  <option value="exceptions">⚠️ Problem (not Good)</option>
+                  <option value="good">Good</option>
+                  <option value="needs_repair">Needs Repair</option>
+                  <option value="not_check">Not Check</option>
+                  <option value="blocked">Blocked Access</option>
+                  <option value="missing">Missing</option>
+                  <option value="defective">Defective</option>
+                </select>
+                <select id="fh-batch-detail-filter-floor" onchange="filterFhBatchDetail()" style="flex:1;min-width:0"><option value="">All Floors</option></select>
+              </div>
+              <div class="search-bar" style="max-width:260px">
+                <span>🔍</span>
+                <input type="text" id="fh-batch-detail-search" placeholder="Search cabinet no, floor, location..." oninput="filterFhBatchDetail()">
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="sticky-col">Cabinet No.</th><th>Date Check</th><th>Floor</th><th>Location</th><th>Hose Condition</th><th>Nozzle</th><th>Cabinet/Glass</th><th>Valve</th><th>Status</th><th>Problem Desc</th><th>Actions</th></tr></thead>
+              <tbody id="fh-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fire Hose & Cabinet: Accomplishment Reports -->
+    <div class="tab-pane" id="tab-fh-report">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>📄 Accomplishment Reports</h1></div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Client</label>
+          <select id="fh-report-filter-client" style="width:240px" onchange="filterFhReportList()"><option value="">All Clients</option></select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Generated Reports</span>
+          <div class="search-bar" style="max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="fh-report-list-search" placeholder="Search client, filename..." oninput="filterFhReportList()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Period</th><th>Filename</th><th>Generated</th><th>Actions</th></tr></thead>
+            <tbody id="fh-report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </main>
 </div>
@@ -517,6 +709,186 @@
   </div>
 </div>
 
+<!-- Fire Hose & Cabinet: Add/Edit Unit Modal -->
+<div class="modal-backdrop" id="fh-unit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="fh-unit-modal-title">+ Add Unit</span>
+      <button class="modal-close" onclick="UI.closeModal('fh-unit-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Client *</label><select id="fh-uf-client"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Floor *</label><input type="text" id="fh-uf-floor" placeholder="e.g. 5"></div>
+      <div class="form-group"><label>Location</label><input type="text" id="fh-uf-location" placeholder="e.g. Near Stairwell A"></div>
+    </div>
+    <div class="form-group">
+      <label>Cabinet No. *</label>
+      <div style="display:flex;gap:8px">
+        <input type="text" id="fh-uf-cabinet" placeholder="e.g. 5F-FHC-001" style="flex:1">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="suggestFhCabinetNo()">🔢 Suggest</button>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Hose Length (m)</label><input type="number" id="fh-uf-length" step="0.1"></div>
+      <div class="form-group"><label>Hose Diameter</label>
+        <select id="fh-uf-diameter">
+          <option value="1.5 in">1.5 in</option>
+          <option value="2.5 in">2.5 in</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Nozzle Type</label>
+      <select id="fh-uf-nozzle">
+        <option value="Straight Stream">Straight Stream</option>
+        <option value="Spray/Fog">Spray/Fog</option>
+        <option value="Combination">Combination</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="fh-uf-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fh-unit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFhUnit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Hose & Cabinet: Generate Inspection Modal -->
+<div class="modal-backdrop" id="fh-generate-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔄 Generate Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('fh-generate-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">Every unit currently registered for this client will be added to a new inspection batch for the date range below.</p>
+    <div class="form-group"><label>Client *</label><select id="fh-gen-client"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Date From *</label><input type="date" id="fh-gen-from"></div>
+      <div class="form-group"><label>Date To *</label><input type="date" id="fh-gen-to"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fh-generate-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFhGenerate()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Hose & Cabinet: Edit Inspection Entry Modal -->
+<div class="modal-backdrop" id="fh-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">✏️ Edit Inspection Entry</span>
+      <button class="modal-close" onclick="UI.closeModal('fh-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="fhf-date"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Hose Condition</label>
+        <select id="fhf-hose">
+          <option value="good">Good</option>
+          <option value="worn">Worn</option>
+          <option value="damaged">Damaged</option>
+          <option value="missing">Missing</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Nozzle</label>
+        <select id="fhf-nozzle-cond">
+          <option value="good">Good</option>
+          <option value="worn">Worn</option>
+          <option value="damaged">Damaged</option>
+          <option value="missing">Missing</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Cabinet/Glass</label>
+        <select id="fhf-cabinet-cond">
+          <option value="good">Good</option>
+          <option value="broken glass">Broken Glass</option>
+          <option value="damaged">Damaged</option>
+          <option value="blocked access">Blocked Access</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Valve</label>
+        <select id="fhf-valve">
+          <option value="good">Good</option>
+          <option value="leaking">Leaking</option>
+          <option value="stuck">Stuck</option>
+          <option value="missing">Missing</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select id="fhf-status">
+        <option value="good">Good</option>
+        <option value="needs_repair">Needs Repair</option>
+        <option value="not_check">Not Check</option>
+        <option value="blocked">Blocked Access</option>
+        <option value="missing">Missing</option>
+        <option value="defective">Defective</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="fhf-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fh-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFireHose()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Hose & Cabinet: Add Item to Open Inspection -->
+<div class="modal-backdrop" id="add-fh-item-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">+ Add Item to This Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('add-fh-item-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">For a cabinet found during inspection that isn't registered yet. It will be added to Registry Units and to this inspection.</p>
+    <div class="form-row">
+      <div class="form-group"><label>Floor *</label><input type="text" id="fhai-floor" placeholder="e.g. 5"></div>
+      <div class="form-group"><label>Location</label><input type="text" id="fhai-location" placeholder="e.g. Near Stairwell A"></div>
+    </div>
+    <div class="form-group">
+      <label>Cabinet No. *</label>
+      <input type="text" id="fhai-cabinet" placeholder="e.g. 5F-FHC-001">
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Hose Length (m)</label><input type="number" id="fhai-length" step="0.1"></div>
+      <div class="form-group"><label>Hose Diameter</label>
+        <select id="fhai-diameter">
+          <option value="1.5 in">1.5 in</option>
+          <option value="2.5 in">2.5 in</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label>Nozzle Type</label>
+      <select id="fhai-nozzle">
+        <option value="Straight Stream">Straight Stream</option>
+        <option value="Spray/Fog">Spray/Fog</option>
+        <option value="Combination">Combination</option>
+        <option value="none">None</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="fhai-date"></div>
+    <div class="form-group"><label>Status</label>
+      <select id="fhai-status">
+        <option value="good">Good</option>
+        <option value="needs_repair">Needs Repair</option>
+        <option value="not_check">Not Check</option>
+        <option value="blocked">Blocked Access</option>
+        <option value="missing">Missing</option>
+        <option value="defective">Defective</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="fhai-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('add-fh-item-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAddFhItem()">Save</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -552,7 +924,12 @@ const TABS = [
   { id:'tab-seismic',       icon:'📐', label:'Seismic' },
   { id:'tab-firepump',      icon:'🚒', label:'Fire Pump' },
   { id:'tab-transferpump',  icon:'🔄', label:'Transfer Pump' },
-  { id:'tab-firehose',      icon:'🚿', label:'Fire Hose & Cabinet' }
+  { id:'tab-fire-hose',     icon:'🚿', label:'Fire Hose & Cabinet', children: [
+      { id:'tab-fh-dashboard', icon:'🏠', label:'Dashboard' },
+      { id:'tab-fh-units',     icon:'📋', label:'Registry Units' },
+      { id:'tab-fh-log',       icon:'📝', label:'Inspection Log' },
+      { id:'tab-fh-report',    icon:'📄', label:'Report' }
+  ]}
 ];
 function switchTab(tabId, el) {
   document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
@@ -574,6 +951,18 @@ function switchTab(tabId, el) {
     });
   }
   if (tabId==='tab-fe-report') loadFeAccomplishmentReports();
+  if (tabId==='tab-fh-dashboard') loadFhDashboard();
+  if (tabId==='tab-fh-units') loadFireHose();
+  if (tabId==='tab-fh-log') {
+    // Same reopen-the-open-batch-after-refresh pattern as Fire
+    // Extinguisher's tab-fe-log handling above.
+    loadFhBatches().then(() => {
+      const savedBatchId = sessionStorage.getItem('preventive_fh_batch_id');
+      if (savedBatchId && allFhBatches.some(b => b.id === savedBatchId)) viewFhBatch(savedBatchId);
+      else backToFhBatchList();
+    });
+  }
+  if (tabId==='tab-fh-report') loadFhAccomplishmentReports();
   sessionStorage.setItem('preventive_last_tab', tabId);
 }
 UI.buildNavbar(user, 'Preventive Maintenance');
@@ -588,6 +977,14 @@ let editClientId=null, managingClientId=null, editUnitId=null, editFireExtId=nul
 let pendingClientPhotoDataUri = '';
 let currentBatch=null, currentBatchRows=[];
 
+// ---- Fire Hose & Cabinet state (mirrors the Fire Extinguisher state
+// above, one-to-one) ----
+let allFireHoseUnits=[], allFhBatches=[], fhFilteredRows=[];
+let fhDashChart=null, fhDashFloorChart=null, fhDashStateChart=null, fhDashTypeChart=null;
+let editFhUnitId=null, editFireHoseId=null;
+let currentFhBatch=null, currentFhBatchRows=[];
+let allFhAccomplishmentReports = [];
+
 function clientName(id) { return allClients.find(c=>c.id===id)?.client_name || id; }
 
 function populateClientSelects() {
@@ -600,6 +997,11 @@ function populateClientSelects() {
   if (modalSel) modalSel.innerHTML = opts || '<option value="">No clients yet</option>';
   const unitModalSel = document.getElementById('uf-client');
   if (unitModalSel) unitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
+
+  const fhUnitFilterSel = document.getElementById('fh-unit-filter-client');
+  if (fhUnitFilterSel) { const cur = fhUnitFilterSel.value; fhUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; fhUnitFilterSel.value = cur; }
+  const fhUnitModalSel = document.getElementById('fh-uf-client');
+  if (fhUnitModalSel) fhUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
 }
 
 // ---- Clients ----
@@ -1446,6 +1848,8 @@ function positionResponsiveButton(btnId, mobileParentId, desktopParentId) {
 function positionAddButton() {
   positionResponsiveButton('fe-add-item-btn', 'fe-log-title-row', 'fe-add-slot-actions');
   positionResponsiveButton('unit-add-btn', 'unit-title-row', 'unit-add-slot-actions');
+  positionResponsiveButton('fh-add-item-btn', 'fh-log-title-row', 'fh-add-slot-actions');
+  positionResponsiveButton('fh-unit-add-btn', 'fh-unit-title-row', 'fh-unit-add-slot-actions');
 }
 window.addEventListener('resize', positionAddButton);
 positionAddButton();
@@ -1870,6 +2274,914 @@ function deleteAccomplishmentReport(id) {
   UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
     UI.loading(true);
     try { await DB.remove('fireExtinguisherAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFeAccomplishmentReports(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ====================================================================
+// Fire Hose & Cabinet -- mirrors the Fire Extinguisher section above
+// one-to-one (Registry Units / Inspection Log / Dashboard / Report),
+// just with cabinet-specific fields (cabinet no., hose length/diameter,
+// nozzle type, and hose/nozzle/cabinet-glass/valve condition instead of
+// type/capacity/expiration) and no expiration date, since hoses don't
+// expire the way extinguisher charges do.
+// ====================================================================
+const FH_STATUS_OPTIONS = [
+  ['good','Good'], ['needs_repair','Needs Repair'], ['not_check','Not Check'],
+  ['blocked','Blocked Access'], ['missing','Missing'], ['defective','Defective']
+];
+const FH_EXCEPTION_STATUSES = ['needs_repair','blocked','missing','defective'];
+function fhStatusSelect(unitId, status) {
+  const colorMap = { good:'success', needs_repair:'warning', not_check:'text2', blocked:'warning', missing:'danger', defective:'danger' };
+  const color = colorMap[status] || 'text2';
+  return `<select class="fe-status-select" style="color:var(--${color})" data-perm="edit" onchange="updateFhStatus('${unitId}', this.value)">
+    ${FH_STATUS_OPTIONS.map(([v,l]) => `<option value="${v}"${status===v?' selected':''}>${l}</option>`).join('')}
+  </select>`;
+}
+async function updateFhStatus(unitId, newStatus) {
+  if (!currentFhBatch) return;
+  UI.loading(true, 'Updating status...');
+  try {
+    const dateChecked = new Date().toISOString().split('T')[0];
+    await DB.withPath('preventive/db/fh_reports', () => DB.update(currentFhBatch.filename, r=>r.unit_id===unitId, { status: newStatus, date_checked: dateChecked }));
+    currentFhBatchRows = await DB.withPath('preventive/db/fh_reports', () => DB.read(currentFhBatch.filename, true));
+    UI.toast('Status updated ✅','success');
+    filterFhBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function fhUnitById(id) { return allFireHoseUnits.find(u=>u.id===id); }
+
+// ---- Dashboard ----
+async function loadFhDashboard() {
+  UI.loading(true, 'Loading dashboard...');
+  try {
+    [allFireHoseUnits, allFhBatches] = await Promise.all([
+      DB.read('fireHoseCabinetUnitsDB', true),
+      DB.read('fireHoseCabinetBatchesDB', true)
+    ]);
+    renderFhDashboard();
+    populateFhDashboardClientFilter();
+    await presetFhDashboardDates();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function renderFhDashboard() {
+  const clientsWithUnits = new Set(allFireHoseUnits.map(u=>u.client_id)).size;
+  document.getElementById('fh-dashboard-stats').innerHTML = `
+    <div class="stat-card blue"><div class="stat-label">Registered Units</div><div class="stat-value">${allFireHoseUnits.length}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Clients with Units</div><div class="stat-value">${clientsWithUnits}</div></div>
+    <div class="stat-card green"><div class="stat-label">Generated Inspections</div><div class="stat-value">${allFhBatches.length}</div></div>`;
+}
+function populateFhDashboardClientFilter() {
+  const sel = document.getElementById('fh-dash-filter-client');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = cur;
+}
+async function presetFhDashboardDates() {
+  const client = document.getElementById('fh-dash-filter-client').value;
+  const candidates = client ? allFhBatches.filter(b => b.client_id === client) : allFhBatches;
+  const batch = latestBatchOf(candidates);
+  document.getElementById('fh-dash-filter-from').value = batch ? batch.date_from : '';
+  document.getElementById('fh-dash-filter-to').value = batch ? batch.date_to : '';
+  await applyFhDashboardFilter();
+}
+function clearFhDashboardFilter() {
+  document.getElementById('fh-dash-filter-client').value = '';
+  presetFhDashboardDates();
+}
+function onFhDashboardClientChange() {
+  presetFhDashboardDates();
+}
+async function applyFhDashboardFilter() {
+  const client = document.getElementById('fh-dash-filter-client').value;
+  const from = document.getElementById('fh-dash-filter-from').value;
+  const to = document.getElementById('fh-dash-filter-to').value;
+
+  let candidates = allFhBatches;
+  if (client) candidates = candidates.filter(b => b.client_id === client);
+  if (from) candidates = candidates.filter(b => b.date_to >= from);
+  if (to) candidates = candidates.filter(b => b.date_from <= to);
+
+  const batch = latestBatchOf(candidates);
+
+  let rows = [];
+  if (batch) {
+    try {
+      rows = (await DB.withPath('preventive/db/fh_reports', () => DB.read(batch.filename, true)))
+        .map(r => ({ ...r, client_id: batch.client_id }));
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  }
+
+  renderFhDashboardChart(rows, batch, candidates.length);
+  renderFhDashboardFloorChart(rows);
+  renderFhDashboardStateChart(rows);
+  renderFhDashboardTypeChart(rows);
+  renderFhDashboardExceptions(rows);
+}
+const FH_STATUS_LABELS = ['Good','Needs Repair','Not Check','Blocked Access','Missing','Defective'];
+const FH_STATUS_KEYS   = ['good','needs_repair','not_check','blocked','missing','defective'];
+const FH_STATUS_COLORS = ['#10b981','#f59e0b','#64748b','#f97316','#ef4444','#a855f7'];
+function fhDashFloorsOf(rows) {
+  return [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+function destroyFhDashChart(name) {
+  if (window[name]) { window[name].destroy(); window[name] = null; }
+}
+function renderFhDashboardChart(rows, batch, matchCount) {
+  const counts = { good:0, needs_repair:0, not_check:0, blocked:0, missing:0, defective:0 };
+  rows.forEach(r => { if (counts[r.status] !== undefined) counts[r.status]++; });
+  const problemCount = FH_EXCEPTION_STATUSES.reduce((sum,k) => sum + counts[k], 0);
+  const batchLabel = batch ? `${clientName(batch.client_id)}: ${UI.dateStr(batch.date_from)} – ${UI.dateStr(batch.date_to)}` : 'Walang batch na tumutugma';
+  const matchNote = matchCount > 1 ? ` (${matchCount} batch ang tumutugma, pinaka-huling isa ipinapakita)` : '';
+  document.getElementById('fh-dash-chart-summary').textContent =
+    `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
+
+  const ctx = document.getElementById('fh-dash-chart');
+  destroyFhDashChart('fhDashChart');
+  if (typeof Chart === 'undefined') {
+    document.getElementById('fh-dash-chart-summary').textContent += ' (chart library unavailable)';
+    return;
+  }
+  if (!rows.length) return;
+  try {
+    fhDashChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: FH_STATUS_LABELS,
+        datasets: [{ data: FH_STATUS_KEYS.map(k => counts[k]), backgroundColor: FH_STATUS_COLORS }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } } }
+    });
+  } catch (e) {
+    console.error('Chart render failed:', e);
+    UI.toast('Hindi na-render ang chart: ' + e.message, 'error');
+  }
+}
+function renderFhDashboardFloorChart(rows) {
+  destroyFhDashChart('fhDashFloorChart');
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const floors = fhDashFloorsOf(rows);
+  const counts = floors.map(f => rows.filter(r => r.floor === f).length);
+  const colors = floors.map((_, i) => `hsl(${Math.round(i * 360 / floors.length)}, 65%, 55%)`);
+  try {
+    fhDashFloorChart = new Chart(document.getElementById('fh-dash-floor-chart'), {
+      type: 'pie',
+      data: { labels: floors, datasets: [{ data: counts, backgroundColor: colors }] },
+      options: { plugins: { legend: { position: 'right', labels: { color: '#94a3b8', boxWidth: 10, font: { size: 10 } } } } }
+    });
+  } catch (e) { console.error('Floor chart render failed:', e); }
+}
+function renderFhDashboardStateChart(rows) {
+  destroyFhDashChart('fhDashStateChart');
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const floors = fhDashFloorsOf(rows);
+  const datasets = FH_STATUS_KEYS.map((key, i) => ({
+    label: FH_STATUS_LABELS[i],
+    data: floors.map(f => rows.filter(r => r.floor === f && r.status === key).length),
+    backgroundColor: FH_STATUS_COLORS[i]
+  }));
+  try {
+    fhDashStateChart = new Chart(document.getElementById('fh-dash-state-chart'), {
+      type: 'bar',
+      data: { labels: floors, datasets },
+      options: {
+        scales: {
+          x: { stacked: true, ticks: { color: '#94a3b8', font: { size: 9 } } },
+          y: { stacked: true, ticks: { color: '#94a3b8' } }
+        },
+        plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } }
+      }
+    });
+  } catch (e) { console.error('State-per-floor chart render failed:', e); }
+}
+function renderFhDashboardTypeChart(rows) {
+  destroyFhDashChart('fhDashTypeChart');
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const types = [...new Set(rows.map(r => r.nozzle_type || 'None'))].sort();
+  const counts = types.map(t => rows.filter(r => (r.nozzle_type || 'None') === t).length);
+  const palette = ['#6366f1','#f59e0b','#ef4444','#10b981','#0ea5e9','#a855f7','#64748b','#ec4899'];
+  try {
+    fhDashTypeChart = new Chart(document.getElementById('fh-dash-type-chart'), {
+      type: 'doughnut',
+      data: { labels: types, datasets: [{ data: counts, backgroundColor: types.map((_, i) => palette[i % palette.length]) }] },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+    });
+  } catch (e) { console.error('Type chart render failed:', e); }
+}
+function renderFhDashboardExceptions(rows) {
+  const exceptions = rows.filter(r => FH_EXCEPTION_STATUSES.includes(r.status));
+  document.getElementById('fh-dash-exceptions-tbody').innerHTML = exceptions.map(r => `
+    <tr>
+      <td>${clientName(r.client_id)}</td>
+      <td class="mono">${r.cabinet_no}</td>
+      <td>${r.floor}</td>
+      <td>${r.location||''}</td>
+      <td>${r.status}</td>
+      <td>${r.problem_desc||'—'}</td>
+      <td>${r.date_checked||'—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Walang problem units sa napiling range.</td></tr>';
+}
+
+async function loadFireHose() {
+  UI.loading(true, 'Loading registered units...');
+  try {
+    allFireHoseUnits = await DB.read('fireHoseCabinetUnitsDB', true);
+    populateFhFloorFilter();
+    filterFhUnits();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Units ----
+function populateFhFloorFilter() {
+  const sel = document.getElementById('fh-unit-filter-floor');
+  const cur = sel.value;
+  const floors = [...new Set(allFireHoseUnits.map(u => u.floor).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+  sel.innerHTML = '<option value="">All Floors</option>' + floors.map(f => `<option value="${f}">${f}</option>`).join('');
+  sel.value = cur;
+}
+function filterFhUnits() {
+  const client = document.getElementById('fh-unit-filter-client').value;
+  const floor = document.getElementById('fh-unit-filter-floor').value;
+  const q = (document.getElementById('fh-unit-search').value || '').trim().toLowerCase();
+  let rows = allFireHoseUnits;
+  if (client) rows = rows.filter(u => u.client_id === client);
+  if (floor) rows = rows.filter(u => u.floor === floor);
+  if (q) {
+    rows = rows.filter(u =>
+      (u.cabinet_no||'').toLowerCase().includes(q) ||
+      (u.floor||'').toLowerCase().includes(q) ||
+      (u.location||'').toLowerCase().includes(q) ||
+      (u.nozzle_type||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (clientName(a.client_id)).localeCompare(clientName(b.client_id)) || (a.floor||'').localeCompare(b.floor||''));
+  renderFhUnits(rows);
+}
+function renderFhUnits(rows) {
+  document.getElementById('fh-unit-tbody').innerHTML = rows.map(u => `<tr>
+    <td>${clientName(u.client_id)}</td>
+    <td class="mono">${u.cabinet_no}</td>
+    <td>${u.floor}</td>
+    <td>${u.location||'—'}</td>
+    <td>${u.hose_length_m||'—'}</td>
+    <td>${u.hose_diameter||'—'}</td>
+    <td>${u.nozzle_type||'—'}</td>
+    <td>${u.problem_desc||'—'}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="editFhUnit('${u.id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFhUnit('${u.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text3)">No units registered yet</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function openAddFhUnit() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  editFhUnitId = null;
+  document.getElementById('fh-uf-client').value = document.getElementById('fh-unit-filter-client').value || allClients[0].id;
+  document.getElementById('fh-uf-floor').value = '';
+  document.getElementById('fh-uf-location').value = '';
+  document.getElementById('fh-uf-cabinet').value = '';
+  document.getElementById('fh-uf-length').value = '';
+  document.getElementById('fh-uf-diameter').value = '1.5 in';
+  document.getElementById('fh-uf-nozzle').value = 'none';
+  document.getElementById('fh-uf-problem').value = '';
+  document.getElementById('fh-unit-modal-title').textContent = '+ Add Unit';
+  UI.openModal('fh-unit-modal');
+}
+function editFhUnit(id) {
+  const u = fhUnitById(id); if (!u) return;
+  editFhUnitId = id;
+  document.getElementById('fh-uf-client').value = u.client_id;
+  document.getElementById('fh-uf-floor').value = u.floor;
+  document.getElementById('fh-uf-location').value = u.location || '';
+  document.getElementById('fh-uf-cabinet').value = u.cabinet_no;
+  document.getElementById('fh-uf-length').value = u.hose_length_m || '';
+  document.getElementById('fh-uf-diameter').value = u.hose_diameter || '1.5 in';
+  document.getElementById('fh-uf-nozzle').value = u.nozzle_type || 'none';
+  document.getElementById('fh-uf-problem').value = u.problem_desc || '';
+  document.getElementById('fh-unit-modal-title').textContent = '✏️ Edit Unit';
+  UI.openModal('fh-unit-modal');
+}
+async function saveFhUnit() {
+  const client = document.getElementById('fh-uf-client').value;
+  const floor = document.getElementById('fh-uf-floor').value.trim();
+  const cabinet = document.getElementById('fh-uf-cabinet').value.trim();
+  if (!client || !floor || !cabinet) { UI.toast('Fill in the required fields','warning'); return; }
+  const data = {
+    client_id: client, floor, cabinet_no: cabinet,
+    location: document.getElementById('fh-uf-location').value.trim(),
+    hose_length_m: document.getElementById('fh-uf-length').value,
+    hose_diameter: document.getElementById('fh-uf-diameter').value,
+    nozzle_type: document.getElementById('fh-uf-nozzle').value,
+    problem_desc: document.getElementById('fh-uf-problem').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    if (editFhUnitId) {
+      await DB.update('fireHoseCabinetUnitsDB', r=>r.id===editFhUnitId, data);
+      UI.toast('Updated ✅','success');
+    } else {
+      const all = await DB.read('fireHoseCabinetUnitsDB', true);
+      await DB.insert('fireHoseCabinetUnitsDB', { id: DB.nextId(all,'id','FHUNIT'), ...data, created_at: new Date().toISOString().split('T')[0] });
+      UI.toast('Added ✅','success');
+    }
+    UI.closeModal('fh-unit-modal');
+    await loadFireHose();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFhUnit(id) {
+  UI.confirm('Delete this unit? Its inspection history will stay on record but will no longer show floor/location details.', async () => {
+    UI.loading(true);
+    try { await DB.remove('fireHoseCabinetUnitsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFireHose(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+function suggestFhCabinetNo() {
+  const client = document.getElementById('fh-uf-client').value;
+  const floor = document.getElementById('fh-uf-floor').value.trim();
+  if (!client || !floor) { UI.toast('Select the Client and Floor first','warning'); return; }
+  const existing = allFireHoseUnits.filter(u => u.client_id === client && u.floor === floor);
+  const esc = floor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('^' + esc + 'F-FHC-(\\d+)$', 'i');
+  const nums = existing.map(u => { const m = (u.cabinet_no||'').match(re); return m ? parseInt(m[1],10) : 0; });
+  const next = (nums.length ? Math.max(...nums) : 0) + 1;
+  document.getElementById('fh-uf-cabinet').value = `${floor}F-FHC-${String(next).padStart(3,'0')}`;
+}
+
+// ---- Generate Inspection ----
+function openFhGenerateModal() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  const sel = document.getElementById('fh-gen-client');
+  sel.innerHTML = allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = document.getElementById('fh-unit-filter-client').value || allClients[0].id;
+  document.getElementById('fh-gen-from').value = '';
+  document.getElementById('fh-gen-to').value = '';
+  UI.openModal('fh-generate-modal');
+}
+async function saveFhGenerate() {
+  const clientId = document.getElementById('fh-gen-client').value;
+  const dateFrom = document.getElementById('fh-gen-from').value;
+  const dateTo = document.getElementById('fh-gen-to').value;
+  if (!clientId || !dateFrom || !dateTo) { UI.toast('Fill in the required fields','warning'); return; }
+  if (dateTo < dateFrom) { UI.toast('Date To must be on or after Date From','warning'); return; }
+  const units = allFireHoseUnits.filter(u => u.client_id === clientId);
+  if (!units.length) { UI.toast('No units registered for this client yet','warning'); return; }
+  UI.loading(true, 'Generating...');
+  try {
+    const allBatches = await DB.read('fireHoseCabinetBatchesDB', true);
+    const dup = allBatches.find(b => b.client_id===clientId && b.date_from===dateFrom && b.date_to===dateTo);
+    if (dup) { UI.toast('A batch for this client and date range already exists','warning'); UI.loading(false); return; }
+    const filename = `${sanitizeFilename(clientName(clientId))}_FHC_${dateFrom}_to_${dateTo}`;
+    const rows = units.map(u => ({
+      unit_id: u.id, cabinet_no: u.cabinet_no, floor: u.floor, location: u.location||'',
+      hose_length_m: u.hose_length_m||'', hose_diameter: u.hose_diameter||'', nozzle_type: u.nozzle_type||'',
+      date_checked: '', hose_condition: '', nozzle_condition: '', cabinet_condition: '', valve: '',
+      status: 'not_check', problem_desc: ''
+    }));
+    await DB.withPath('preventive/db/fh_reports', async () => {
+      await DB.read(filename, true);
+      await DB.write(filename, rows, `Generate FHC batch ${filename}`);
+    });
+    await DB.insert('fireHoseCabinetBatchesDB', {
+      id: DB.nextId(allBatches,'id','FHBATCH'), client_id: clientId, date_from: dateFrom, date_to: dateTo,
+      filename, created_by: user.username, created_at: new Date().toISOString().split('T')[0]
+    });
+    UI.toast(`Generated ✅ (${rows.length} unit${rows.length===1?'':'s'})`,'success');
+    UI.closeModal('fh-generate-modal');
+    sessionStorage.removeItem('preventive_fh_batch_id');
+    switchTab('tab-fh-log', document.querySelector('.nav-item[data-tab="tab-fh-log"]'));
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Inspection Log: list of generated batches ----
+async function loadFhBatches() {
+  UI.loading(true, 'Loading inspection batches...');
+  try {
+    allFhBatches = await DB.read('fireHoseCabinetBatchesDB', true);
+    const sel = document.getElementById('fh-batch-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterFhBatchList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterFhBatchList() {
+  const client = document.getElementById('fh-batch-filter-client').value;
+  const q = (document.getElementById('fh-batch-list-search').value || '').trim().toLowerCase();
+  let rows = allFhBatches;
+  if (client) rows = rows.filter(b => b.client_id === client);
+  if (q) {
+    rows = rows.filter(b =>
+      clientName(b.client_id).toLowerCase().includes(q) ||
+      (b.date_from||'').toLowerCase().includes(q) ||
+      (b.date_to||'').toLowerCase().includes(q) ||
+      UI.dateStr(b.date_from).toLowerCase().includes(q) ||
+      UI.dateStr(b.date_to).toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || (b.date_from||'').localeCompare(a.date_from||''));
+  renderFhBatchList(rows);
+}
+function renderFhBatchList(rows) {
+  document.getElementById('fh-batch-tbody').innerHTML = rows.map(b => `<tr>
+    <td>${clientName(b.client_id)}</td>
+    <td>${UI.dateStr(b.date_from)}</td>
+    <td>${UI.dateStr(b.date_to)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="viewFhBatch('${b.id}')" title="View">👁</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadFhBatch('${b.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFhBatch('${b.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No generated inspections yet — use "Generate Inspection" in Registry Units</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function deleteFhBatch(id) {
+  UI.confirm('Delete this generated inspection from the list? Its report file stays in the repository but will no longer appear here.', async () => {
+    UI.loading(true);
+    try { await DB.remove('fireHoseCabinetBatchesDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFhBatches(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Inspection Log: one batch's rows (view + edit) ----
+async function viewFhBatch(id) {
+  const batch = allFhBatches.find(b=>b.id===id); if (!batch) return;
+  currentFhBatch = batch;
+  UI.loading(true, 'Loading batch...');
+  try {
+    currentFhBatchRows = await DB.withPath('preventive/db/fh_reports', () => DB.read(batch.filename, true));
+    document.getElementById('fh-batch-detail-title').textContent = `${clientName(batch.client_id)} — ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}`;
+    document.getElementById('fh-batch-detail-search').value = '';
+    populateFhBatchDetailFloorFilter();
+    filterFhBatchDetail();
+    document.getElementById('fh-batch-list-view').style.display = 'none';
+    document.getElementById('fh-batch-detail-view').style.display = '';
+    document.getElementById('fh-add-item-btn').style.display = '';
+    sessionStorage.setItem('preventive_fh_batch_id', id);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function backToFhBatchList() {
+  currentFhBatch = null; currentFhBatchRows = [];
+  document.getElementById('fh-batch-detail-view').style.display = 'none';
+  document.getElementById('fh-batch-list-view').style.display = '';
+  document.getElementById('fh-add-item-btn').style.display = 'none';
+  sessionStorage.removeItem('preventive_fh_batch_id');
+}
+function populateFhBatchDetailFloorFilter() {
+  const sel = document.getElementById('fh-batch-detail-filter-floor');
+  const cur = sel.value;
+  const floors = [...new Set(currentFhBatchRows.map(r => r.floor).filter(Boolean))]
+    .sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
+  sel.innerHTML = '<option value="">All Floors</option>' + floors.map(f => `<option value="${f}">${f}</option>`).join('');
+  sel.value = cur;
+}
+function filterFhBatchDetail() {
+  const status = document.getElementById('fh-batch-detail-filter-status').value;
+  const floor = document.getElementById('fh-batch-detail-filter-floor').value;
+  const q = (document.getElementById('fh-batch-detail-search').value || '').trim().toLowerCase();
+  let rows = currentFhBatchRows;
+  if (status === 'exceptions') rows = rows.filter(r => FH_EXCEPTION_STATUSES.includes(r.status));
+  else if (status) rows = rows.filter(r => r.status === status);
+  if (floor) rows = rows.filter(r => r.floor === floor);
+  if (q) {
+    rows = rows.filter(r =>
+      (r.cabinet_no||'').toLowerCase().includes(q) ||
+      (r.floor||'').toLowerCase().includes(q) ||
+      (r.location||'').toLowerCase().includes(q) ||
+      (r.status||'').toLowerCase().includes(q) ||
+      (r.problem_desc||'').toLowerCase().includes(q)
+    );
+  }
+  renderFhBatchDetail(rows);
+}
+const FH_COND_LABELS = { good:'Good', worn:'Worn', damaged:'Damaged', missing:'Missing', 'broken glass':'Broken Glass', 'blocked access':'Blocked Access', leaking:'Leaking', stuck:'Stuck' };
+function fhCondLabel(v) { return FH_COND_LABELS[v] || v || '—'; }
+function renderFhBatchDetail(rows) {
+  rows = rows || currentFhBatchRows;
+  fhFilteredRows = rows;
+  document.getElementById('fh-tbody').innerHTML = rows.map(r => `<tr>
+    <td class="mono sticky-col">${r.cabinet_no}</td>
+    <td>${UI.dateStr(r.date_checked)}</td>
+    <td>${r.floor}</td>
+    <td>${r.location||'—'}</td>
+    <td>${fhCondLabel(r.hose_condition)}</td>
+    <td>${fhCondLabel(r.nozzle_condition)}</td>
+    <td>${fhCondLabel(r.cabinet_condition)}</td>
+    <td>${fhCondLabel(r.valve)}</td>
+    <td>${fhStatusSelect(r.unit_id, r.status)}</td>
+    <td>${r.problem_desc||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="editFireHose('${r.unit_id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFireHoseRow('${r.unit_id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--text3)">No units found</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function editFireHose(unitId) {
+  const r = currentFhBatchRows.find(x=>x.unit_id===unitId); if (!r) return;
+  editFireHoseId = unitId;
+  document.getElementById('fhf-date').value = r.date_checked || new Date().toISOString().split('T')[0];
+  document.getElementById('fhf-hose').value = r.hose_condition || 'good';
+  document.getElementById('fhf-nozzle-cond').value = r.nozzle_condition || 'good';
+  document.getElementById('fhf-cabinet-cond').value = r.cabinet_condition || 'good';
+  document.getElementById('fhf-valve').value = r.valve || 'good';
+  document.getElementById('fhf-status').value = r.status || 'not_check';
+  document.getElementById('fhf-problem').value = r.problem_desc || '';
+  UI.openModal('fh-modal');
+}
+async function saveFireHose() {
+  if (!currentFhBatch) return;
+  const data = {
+    date_checked: document.getElementById('fhf-date').value,
+    hose_condition: document.getElementById('fhf-hose').value,
+    nozzle_condition: document.getElementById('fhf-nozzle-cond').value,
+    cabinet_condition: document.getElementById('fhf-cabinet-cond').value,
+    valve: document.getElementById('fhf-valve').value,
+    status: document.getElementById('fhf-status').value,
+    problem_desc: document.getElementById('fhf-problem').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    await DB.withPath('preventive/db/fh_reports', () => DB.update(currentFhBatch.filename, r=>r.unit_id===editFireHoseId, data));
+    currentFhBatchRows = await DB.withPath('preventive/db/fh_reports', () => DB.read(currentFhBatch.filename, true));
+    await DB.update('fireHoseCabinetUnitsDB', r=>r.id===editFireHoseId, { problem_desc: data.problem_desc });
+    allFireHoseUnits = await DB.read('fireHoseCabinetUnitsDB', true);
+    UI.toast('Updated ✅','success');
+    UI.closeModal('fh-modal');
+    filterFhBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFireHoseRow(unitId) {
+  if (!currentFhBatch) return;
+  UI.confirm('Delete this unit? It will be removed from this inspection and from Registry Units, so it won\'t appear in future generated inspections either.', async () => {
+    UI.loading(true);
+    try {
+      await DB.withPath('preventive/db/fh_reports', () => DB.remove(currentFhBatch.filename, r=>r.unit_id===unitId));
+      await DB.remove('fireHoseCabinetUnitsDB', r=>r.id===unitId);
+      currentFhBatchRows = await DB.withPath('preventive/db/fh_reports', () => DB.read(currentFhBatch.filename, true));
+      allFireHoseUnits = await DB.read('fireHoseCabinetUnitsDB', true);
+      UI.toast('Deleted','success');
+      populateFhBatchDetailFloorFilter();
+      filterFhBatchDetail();
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+function openAddFhItem() {
+  if (!currentFhBatch) return;
+  document.getElementById('fhai-floor').value = '';
+  document.getElementById('fhai-location').value = '';
+  document.getElementById('fhai-cabinet').value = '';
+  document.getElementById('fhai-length').value = '';
+  document.getElementById('fhai-diameter').value = '1.5 in';
+  document.getElementById('fhai-nozzle').value = 'none';
+  document.getElementById('fhai-date').value = '';
+  document.getElementById('fhai-status').value = 'not_check';
+  document.getElementById('fhai-problem').value = '';
+  UI.openModal('add-fh-item-modal');
+}
+async function saveAddFhItem() {
+  if (!currentFhBatch) return;
+  const floor = document.getElementById('fhai-floor').value.trim();
+  const cabinet = document.getElementById('fhai-cabinet').value.trim();
+  if (!floor || !cabinet) { UI.toast('Fill in the required fields','warning'); return; }
+  const location = document.getElementById('fhai-location').value.trim();
+  const hose_length_m = document.getElementById('fhai-length').value;
+  const hose_diameter = document.getElementById('fhai-diameter').value;
+  const nozzle_type = document.getElementById('fhai-nozzle').value;
+  UI.loading(true,'Adding...');
+  try {
+    const allUnits = await DB.read('fireHoseCabinetUnitsDB', true);
+    const newUnit = {
+      id: DB.nextId(allUnits,'id','FHUNIT'), client_id: currentFhBatch.client_id,
+      cabinet_no: cabinet, floor, location, hose_length_m, hose_diameter, nozzle_type,
+      problem_desc: document.getElementById('fhai-problem').value.trim(),
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    await DB.insert('fireHoseCabinetUnitsDB', newUnit);
+    allFireHoseUnits = [...allUnits, newUnit];
+    await DB.withPath('preventive/db/fh_reports', () => DB.insert(currentFhBatch.filename, {
+      unit_id: newUnit.id, cabinet_no: cabinet, floor, location, hose_length_m, hose_diameter, nozzle_type,
+      date_checked: document.getElementById('fhai-date').value,
+      hose_condition: '', nozzle_condition: '', cabinet_condition: '', valve: '',
+      status: document.getElementById('fhai-status').value,
+      problem_desc: document.getElementById('fhai-problem').value.trim()
+    }));
+    currentFhBatchRows = await DB.withPath('preventive/db/fh_reports', () => DB.read(currentFhBatch.filename, true));
+    UI.toast('Added ✅','success');
+    UI.closeModal('add-fh-item-modal');
+    populateFhBatchDetailFloorFilter();
+    filterFhBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Report generation (Word-compatible HTML, mirrors buildFireExtReportHtml) ----
+const FH_PRINT_STATUS_COLOR = {
+  good: '#2e7d32', needs_repair: '#e8a33d', blocked: '#e8a33d',
+  not_check: '#9e9e9e', missing: '#c62828', defective: '#c62828'
+};
+function fhStatusBadgeHtml(status) {
+  const bg = FH_PRINT_STATUS_COLOR[status] || '#9e9e9e';
+  const label = (FH_STATUS_OPTIONS.find(([v]) => v === status) || [,status])[1];
+  return `<span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${bg};color:#fff;font-weight:600;font-size:10px">${label}</span>`;
+}
+function fhReportTableRows(rows, remarksLabel) {
+  return `<table style="margin-bottom:24px">
+  <tbody>
+  <tr class="fe-report-head"><td>Cabinet No.</td><td>Floor</td><td>Location</td><td>Hose Condition</td><td>Nozzle</td><td>Cabinet/Glass</td><td>Valve</td><td>Status</td><td>${remarksLabel}</td></tr>
+  ${rows.map(r=>`<tr><td>${r.cabinet_no}</td><td>${r.floor}</td><td>${r.location||''}</td><td>${fhCondLabel(r.hose_condition)}</td><td>${fhCondLabel(r.nozzle_condition)}</td><td>${fhCondLabel(r.cabinet_condition)}</td><td>${fhCondLabel(r.valve)}</td><td style="text-align:center">${fhStatusBadgeHtml(r.status)}</td><td>${r.problem_desc||''}</td></tr>`).join('')}
+  </tbody>
+  </table>`;
+}
+async function buildFireHoseCoverPageHtml(batch, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo   = globalConfigValue(cfg, 'logo');
+  const companyName   = globalConfigValue(cfg, 'company_name');
+  const companyAddr   = globalConfigValue(cfg, 'address');
+  const companyPhones = [globalConfigValue(cfg, 'contact_number'), globalConfigValue(cfg, 'telephone')].filter(Boolean).join(' / ');
+  const monthNum = parseInt((batch.date_from || '').slice(5, 7), 10);
+  const year = (batch.date_from || '').slice(0, 4);
+  const cp = allClientPreventives.find(cp => cp.client_id === batch.client_id && cp.preventive_type === 'fire_hose_cabinet');
+  const frequency = cp?.frequency ? cp.frequency.toUpperCase() : '';
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const photoUrl = client?.photo ? siteUrl('preventive/' + client.photo) : '';
+  const logoBox  = 'width="193" height="73" style="width:2.01in;height:0.76in;object-fit:contain;margin-bottom:8px"';
+  const photoBox = 'width="263" height="400" style="width:2.74in;height:4.17in;object-fit:cover;border-radius:6px;margin-bottom:16px"';
+  return `
+  <div class="fe-cover" style="text-align:center;padding-top:30px">
+    ${logoUrl ? `<img src="${logoUrl}" ${logoBox}><br>` : ''}
+    ${companyName ? `<div style="font-weight:700;font-size:13px">${companyName}</div>` : ''}
+    ${companyAddr ? `<div style="font-size:11px;margin-top:2px">${companyAddr}</div>` : ''}
+    ${companyPhones ? `<div style="font-size:11px">Tel no: ${companyPhones}</div>` : ''}
+    <div style="color:#d32f2f;font-weight:700;font-size:22px;letter-spacing:.5px;margin:36px 0 8px">PREVENTIVE MAINTENANCE</div>
+    <div style="font-size:14px;margin-bottom:28px">Inspection Report of fire hose &amp; cabinet</div>
+    ${frequency ? `<div style="font-weight:700;font-size:14px">${frequency}</div>` : ''}
+    <div style="font-size:13px;margin-bottom:28px">${MONTH_NAMES[monthNum] || ''} ${year}</div>
+    ${photoUrl ? `<img src="${photoUrl}" ${photoBox}><br>` : ''}
+    <div style="font-weight:700;font-size:16px;text-transform:uppercase">${client ? client.client_name : ''}</div>
+    ${client?.address ? `<div style="font-size:12px;color:#555;margin-top:4px">${client.address}</div>` : ''}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+const FH_DASHBOARD_STATUS_ROWS = [
+  ['good', 'Good'], ['needs_repair', 'Needs Repair'], ['blocked', 'Blocked Access'],
+  ['missing', 'Missing'], ['defective', 'Defective'], ['not_check', 'Not Checked']
+];
+function fhDashStatusCellHtml(label, key) {
+  return `<td style="background:${FH_PRINT_STATUS_COLOR[key] || '#6b1e1e'};color:#fff;font-weight:700;text-align:center">${label}</td>`;
+}
+function fhDashboardOverallTableHtml(rows) {
+  const types = [...new Set(rows.map(r => r.nozzle_type || 'None'))].sort();
+  const bodyRows = FH_DASHBOARD_STATUS_ROWS.map(([key, label]) => {
+    const statusRows = rows.filter(r => r.status === key);
+    const cells = types.map(t => statusRows.filter(r => (r.nozzle_type || 'None') === t).length);
+    return `<tr>${fhDashStatusCellHtml(label, key)}${cells.map(c => `<td style="text-align:center">${c}</td>`).join('')}<td style="text-align:center;font-weight:700">${statusRows.length}</td></tr>`;
+  }).join('');
+  const colTotals = types.map(t => rows.filter(r => (r.nozzle_type || 'None') === t).length);
+  return `
+  <div style="font-weight:700;font-size:12px;margin-bottom:6px">Over all</div>
+  <table style="margin-bottom:6px">
+    <tbody>
+    <tr class="fe-report-head"><td>State</td>${types.map(t => `<td>${t}</td>`).join('')}<td>Total</td></tr>
+    ${bodyRows}
+    <tr style="font-weight:700;background:#f1f5f9"><td>Total</td>${colTotals.map(c => `<td style="text-align:center">${c}</td>`).join('')}<td style="text-align:center">${rows.length}</td></tr>
+    </tbody>
+  </table>
+  <div style="text-align:right;font-size:11px;font-weight:700;margin-bottom:12px">Over all Total: ${rows.length}</div>`;
+}
+function fhDashboardFloorTableHtml(rows) {
+  const floors = [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const bodyRows = floors.map(f => {
+    const floorRows = rows.filter(r => r.floor === f);
+    const cells = FH_DASHBOARD_STATUS_ROWS.map(([key]) => floorRows.filter(r => r.status === key).length);
+    return `<tr><td>${f}</td>${cells.map(c => `<td style="text-align:center">${c}</td>`).join('')}<td style="text-align:center;font-weight:700">${floorRows.length}</td></tr>`;
+  }).join('');
+  const colTotals = FH_DASHBOARD_STATUS_ROWS.map(([key]) => rows.filter(r => r.status === key).length);
+  return `
+  <table>
+    <tbody>
+    <tr><td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Floor</td>${FH_DASHBOARD_STATUS_ROWS.map(([key, label]) => fhDashStatusCellHtml(label, key)).join('')}<td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Total Hose Cabinet</td></tr>
+    ${bodyRows}
+    <tr style="font-weight:700;background:#f1f5f9"><td>Total</td>${colTotals.map(c => `<td style="text-align:center">${c}</td>`).join('')}<td style="text-align:center">${rows.length}</td></tr>
+    </tbody>
+  </table>`;
+}
+async function buildFireHoseDashboardPageHtml(batch, rows, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo = globalConfigValue(cfg, 'logo');
+  const companyAddr = globalConfigValue(cfg, 'address');
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const logoHtml = logoUrl
+    ? `<img src="${logoUrl}" width="115" height="43" style="width:1.2in;height:0.45in;object-fit:contain">`
+    : '';
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+    <div>
+      ${logoHtml}
+      ${companyAddr ? `<div style="font-size:11px;margin-top:4px">Address: ${companyAddr}</div>` : ''}
+      ${client ? `<div style="font-size:11px">Client: ${client.client_name}</div>` : ''}
+    </div>
+    <div style="font-size:18px;font-weight:700;text-align:center">Dashboard</div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      Date start: ${UI.dateStr(batch.date_from)}<br>Date Finished: ${UI.dateStr(batch.date_to)}
+    </div>
+  </div>
+  <div class="fe-dash-compact">
+  ${fhDashboardOverallTableHtml(rows)}
+  ${fhDashboardFloorTableHtml(rows)}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+async function buildFireHoseReportHtml(batch, rows) {
+  batch = batch || currentFhBatch;
+  rows = rows || fhFilteredRows || [];
+  const client   = batch ? clientName(batch.client_id) : '';
+  const monthNum = batch ? parseInt((batch.date_from||'').slice(5,7), 10) : null;
+  const year     = batch ? (batch.date_from||'').slice(0,4) : '';
+  const good      = rows.filter(r => r.status === 'good');
+  const exceptions = rows.filter(r => r.status !== 'good');
+  const cfg = await readGlobalConfig().catch(() => []);
+  const coverPage = await buildFireHoseCoverPageHtml(batch, cfg);
+  const dashboardPage = await buildFireHoseDashboardPageHtml(batch, rows, cfg);
+  const dateRangeHtml = `
+  <p style="text-align:right;font-size:11px;color:#64748b;margin-bottom:16px">
+    Date Start: ${UI.dateStr(batch?.date_from)}<br>Date Finished: ${UI.dateStr(batch?.date_to)}
+  </p>`;
+  const exceptionsSection = exceptions.length ? `
+  ${dateRangeHtml}
+  <div style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.5px">Fire Hose Cabinets With Problems</div>
+  ${fhReportTableRows(exceptions, 'Remarks')}` : '';
+  const pageBreakHtml = '<br clear="all" style="mso-special-character:line-break;page-break-before:always">';
+  const goodSection = good.length ? `
+  ${exceptions.length ? pageBreakHtml : ''}
+  ${dateRangeHtml}
+  <div style="background:#d32f2f;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:10px;letter-spacing:.5px">ALL GOOD FIRE HOSE &amp; CABINET RECORD SHEET</div>
+  <p style="text-align:center;font-weight:700;margin-bottom:2px">Preventive Maintenance of ${MONTH_NAMES[monthNum]||''} ${year}</p>
+  <p style="text-align:center;font-weight:700;color:#b8860b;margin-bottom:12px">${client}</p>
+  ${fhReportTableRows(good, 'Problem Description')}` : '';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Fire Hose & Cabinet Report</title>
+  <style>
+    @page Section1{size:8.5in 11in;margin:1.0in 0.5in 1.0in 0.8in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0}
+    div.Section1{page:Section1}
+    body{font-family:Arial,sans-serif;padding:0;color:#1e293b;margin:0}
+    p{margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    td{border:1px solid #cbd5e1;padding:4px 8px;text-align:left;vertical-align:middle;margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0;line-height:1.2;mso-line-height-rule:exactly}
+    .fe-report-head td{background:#6b1e1e;color:#fff;font-weight:700;text-align:center}
+    tbody tr:nth-child(even){background:#f5f5f5}
+    .fe-dash-compact table{font-size:9px}
+    .fe-dash-compact td{padding:2px 4px}
+  </style></head><body>
+  <div class="Section1">
+  ${coverPage}
+  ${dashboardPage}
+  ${exceptionsSection}
+  ${goodSection}
+  <p style="font-size:10px;color:#94a3b8;margin-top:16px">Generated: ${new Date().toLocaleString('en-PH')}</p>
+  </div>
+  </body></html>`;
+}
+async function printFhReportHtml(batch, rows) {
+  if (!rows.length) { UI.toast('No records to print','warning'); return; }
+  const win = window.open('', '_blank');
+  win.document.write(await buildFireHoseReportHtml(batch, rows));
+  win.document.close();
+  setTimeout(() => { win.focus(); win.print(); }, 300);
+}
+async function printFireHose() { await printFhReportHtml(currentFhBatch, fhFilteredRows); }
+async function downloadFhReport(batch, rows, filenameOverride) {
+  if (!rows.length) { UI.toast('No records to download','warning'); return; }
+  const blob = new Blob(['﻿', await buildFireHoseReportHtml(batch, rows)], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filenameOverride || (batch ? batch.filename : 'Fire_Hose_Cabinet_Report_' + new Date().toISOString().split('T')[0])}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+async function downloadFireHose() { await downloadFhReport(currentFhBatch, fhFilteredRows); }
+async function downloadFhBatch(id) {
+  const batch = allFhBatches.find(b=>b.id===id); if (!batch) return;
+  UI.loading(true, 'Preparing download...');
+  try {
+    const rows = await DB.withPath('preventive/db/fh_reports', () => DB.read(batch.filename, true));
+    await downloadFhReport(batch, rows);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Accomplishment Reports ----
+async function generateFhAccomplishmentReport() {
+  if (!currentFhBatch) return;
+  if (!currentFhBatchRows.length) { UI.toast('No records in this batch to generate a report from','warning'); return; }
+  UI.loading(true, 'Generating report...');
+  try {
+    const all = await DB.read('fireHoseCabinetAccomplishmentReportsDB', true);
+    const existing = all.find(r => r.batch_id === currentFhBatch.id);
+    if (existing) { UI.toast(`Already generated (${existing.filename}.doc) — see the Report tab`,'info', 5000); UI.loading(false); return; }
+    const year  = currentFhBatch.date_from.slice(0,4);
+    const month = currentFhBatch.date_from.slice(5,7);
+    const newReport = {
+      id: DB.nextId(all, 'id', 'FHRPT'),
+      batch_id: currentFhBatch.id, client_id: currentFhBatch.client_id,
+      year, month,
+      filename: `${year}-${month}-${slugify(clientName(currentFhBatch.client_id))}-fire-hose-report`,
+      created_by: user.username,
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    await DB.insert('fireHoseCabinetAccomplishmentReportsDB', newReport);
+    allFhAccomplishmentReports = [...all, newReport];
+    UI.toast('Report generated ✅ — see the Report tab','success');
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function loadFhAccomplishmentReports() {
+  UI.loading(true, 'Loading reports...');
+  try {
+    allFhAccomplishmentReports = await DB.read('fireHoseCabinetAccomplishmentReportsDB', true);
+    const sel = document.getElementById('fh-report-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterFhReportList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterFhReportList() {
+  const client = document.getElementById('fh-report-filter-client').value;
+  const q = (document.getElementById('fh-report-list-search').value || '').trim().toLowerCase();
+  let rows = allFhAccomplishmentReports;
+  if (client) rows = rows.filter(r => r.client_id === client);
+  if (q) {
+    rows = rows.filter(r =>
+      clientName(r.client_id).toLowerCase().includes(q) ||
+      (r.filename||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => `${b.year}${b.month}`.localeCompare(`${a.year}${a.month}`) || (b.created_at||'').localeCompare(a.created_at||''));
+  renderFhReportList(rows);
+}
+function renderFhReportList(rows) {
+  document.getElementById('fh-report-tbody').innerHTML = rows.map(r => `<tr>
+    <td>${clientName(r.client_id)}</td>
+    <td>${MONTH_NAMES[parseInt(r.month,10)] || r.month} ${r.year}</td>
+    <td class="mono">${r.filename}.doc</td>
+    <td>${UI.dateStr(r.created_at)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="printFhAccomplishmentReport('${r.id}')" title="Print">🖨</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadFhAccomplishmentReport('${r.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFhAccomplishmentReport('${r.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No generated reports yet — use "Generate Report" in Inspection Log</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+async function getFhBatchAndRowsForReport(reportId) {
+  const report = allFhAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return null; }
+  if (!allFhBatches.length) allFhBatches = await DB.read('fireHoseCabinetBatchesDB', true);
+  const batch = allFhBatches.find(b => b.id === report.batch_id);
+  if (!batch) { UI.toast('The underlying inspection batch for this report no longer exists','error'); return null; }
+  const rows = await DB.withPath('preventive/db/fh_reports', () => DB.read(batch.filename, true));
+  return { batch, rows, report };
+}
+async function printFhAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing report...');
+  try {
+    const data = await getFhBatchAndRowsForReport(reportId);
+    if (data) await printFhReportHtml(data.batch, data.rows);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function downloadFhAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing download...');
+  try {
+    const data = await getFhBatchAndRowsForReport(reportId);
+    if (data) await downloadFhReport(data.batch, data.rows, data.report.filename);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFhAccomplishmentReport(id) {
+  UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
+    UI.loading(true);
+    try { await DB.remove('fireHoseCabinetAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFhAccomplishmentReports(); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });

@@ -1,0 +1,1 @@
+id|client_id|cabinet_no|floor|location|hose_length_m|hose_diameter|nozzle_type|problem_desc|created_at
