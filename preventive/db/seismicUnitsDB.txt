@@ -1,2 +1,3 @@
 id|client_id|floor|location|problem_desc|created_at
 SMUNIT001|CLI001|27F|TTC Room||2026-12-05
+SMUNIT002|CLI001|15F|TTC Room||2026-12-05
