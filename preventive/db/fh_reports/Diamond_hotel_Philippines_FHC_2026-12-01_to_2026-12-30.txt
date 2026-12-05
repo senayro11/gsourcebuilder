@@ -1,5 +1,5 @@
 unit_id|cabinet_no|floor|location|hose_length_m|hose_diameter|nozzle_type|date_checked|hose_condition|nozzle_condition|cabinet_condition|valve|status|problem_desc
-FHUNIT001|RD-FHC-001|Roof Deck|helipad|||||||||not_check|
+FHUNIT001|RD-FHC-001|Roof Deck|helipad||||2026-12-05|good|good|good|good|not_check|
 FHUNIT002|27F-FHC-001|27F|Y2|||||||||not_check|
 FHUNIT003|27F-FHC-002|27F|Y8|||||||||not_check|
 FHUNIT004|26F-FHC-001|26F|Y2|||||||||not_check|
