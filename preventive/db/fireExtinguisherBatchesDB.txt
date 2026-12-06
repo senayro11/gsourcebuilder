@@ -8,4 +8,3 @@ BATCH007|CLI001|2026-03-01|2026-03-31|Diamond_hotel_Philippines_FE_2026-03-01_to
 BATCH008|CLI001|2026-02-01|2026-02-28|Diamond_hotel_Philippines_FE_2026-02-01_to_2026-02-28|superadmin|2026-09-05
 BATCH009|CLI001|2026-01-01|2026-01-31|Diamond_hotel_Philippines_FE_2026-01-01_to_2026-01-31|superadmin|2026-09-05
 BATCH010|CLI001|2026-09-01|2026-09-30|Diamond_hotel_Philippines_FE_2026-09-01_to_2026-09-30|superadmin|2026-10-01
-BATCH012|CLI001|2026-11-01|2026-11-30|Diamond_hotel_Philippines_FE_2026-11-01_to_2026-11-30|superadmin|2026-12-06
