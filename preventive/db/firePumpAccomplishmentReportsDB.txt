@@ -1,1 +1,2 @@
 id|batch_id|client_id|year|month|filename|created_by|created_at
+FPRPT001|FPBATCH001|CLI001|2026|12|2026-12-diamond-hotel-philippines-firepump-report|superadmin|2026-12-06
