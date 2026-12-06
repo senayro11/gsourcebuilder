@@ -1706,8 +1706,14 @@ const FE_STATUS_COLORS = ['#10b981','#ef4444','#f59e0b','#f97316','#a855f7','#64
 function feDashFloorsOf(rows) {
   return [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
 }
-function destroyFeDashChart(name) {
-  if (window[name]) { window[name].destroy(); window[name] = null; }
+// Takes the actual Chart instance, not its variable's name -- a plain
+// top-level `let` (as feDashChart etc. are) never becomes a `window`
+// property the way `var` or an implicit global would, so the old
+// window[name]-based lookup here always found nothing and never
+// destroyed the previous chart, leaving its canvas still "in use" and
+// making Chart.js throw on the very next render.
+function destroyFeDashChart(chart) {
+  if (chart) chart.destroy();
 }
 function renderFeDashboardChart(rows, batch, matchCount) {
   const counts = { good:0, defective:0, 'low pressure':0, missing:0, pullout:0, 'not check':0 };
@@ -1719,7 +1725,7 @@ function renderFeDashboardChart(rows, batch, matchCount) {
     `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} defective/used, ${counts.good} good`;
 
   const ctx = document.getElementById('fe-dash-chart');
-  destroyFeDashChart('feDashChart');
+  destroyFeDashChart(feDashChart);
   if (typeof Chart === 'undefined') {
     // Chart.js failed to load (e.g. CDN blocked/offline) -- surface it
     // instead of leaving a silently blank canvas with no explanation.
@@ -1742,7 +1748,7 @@ function renderFeDashboardChart(rows, batch, matchCount) {
   }
 }
 function renderFeDashboardFloorChart(rows) {
-  destroyFeDashChart('feDashFloorChart');
+  destroyFeDashChart(feDashFloorChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const floors = feDashFloorsOf(rows);
   const counts = floors.map(f => rows.filter(r => r.floor === f).length);
@@ -1756,7 +1762,7 @@ function renderFeDashboardFloorChart(rows) {
   } catch (e) { console.error('Floor chart render failed:', e); }
 }
 function renderFeDashboardStateChart(rows) {
-  destroyFeDashChart('feDashStateChart');
+  destroyFeDashChart(feDashStateChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const floors = feDashFloorsOf(rows);
   const datasets = FE_STATUS_KEYS.map((key, i) => ({
@@ -1779,7 +1785,7 @@ function renderFeDashboardStateChart(rows) {
   } catch (e) { console.error('State-per-floor chart render failed:', e); }
 }
 function renderFeDashboardTypeChart(rows) {
-  destroyFeDashChart('feDashTypeChart');
+  destroyFeDashChart(feDashTypeChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const types = [...new Set(rows.map(r => r.type || 'None'))].sort();
   const counts = types.map(t => rows.filter(r => (r.type || 'None') === t).length);
@@ -2729,8 +2735,8 @@ const FH_STATUS_COLORS = ['#10b981','#f59e0b','#64748b','#f97316','#ef4444','#a8
 function fhDashFloorsOf(rows) {
   return [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
 }
-function destroyFhDashChart(name) {
-  if (window[name]) { window[name].destroy(); window[name] = null; }
+function destroyFhDashChart(chart) {
+  if (chart) chart.destroy();
 }
 function renderFhDashboardChart(rows, batch, matchCount) {
   const counts = { good:0, needs_repair:0, not_check:0, blocked:0, missing:0, defective:0 };
@@ -2742,7 +2748,7 @@ function renderFhDashboardChart(rows, batch, matchCount) {
     `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
 
   const ctx = document.getElementById('fh-dash-chart');
-  destroyFhDashChart('fhDashChart');
+  destroyFhDashChart(fhDashChart);
   if (typeof Chart === 'undefined') {
     document.getElementById('fh-dash-chart-summary').textContent += ' (chart library unavailable)';
     return;
@@ -2763,7 +2769,7 @@ function renderFhDashboardChart(rows, batch, matchCount) {
   }
 }
 function renderFhDashboardFloorChart(rows) {
-  destroyFhDashChart('fhDashFloorChart');
+  destroyFhDashChart(fhDashFloorChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const floors = fhDashFloorsOf(rows);
   const counts = floors.map(f => rows.filter(r => r.floor === f).length);
@@ -2777,7 +2783,7 @@ function renderFhDashboardFloorChart(rows) {
   } catch (e) { console.error('Floor chart render failed:', e); }
 }
 function renderFhDashboardStateChart(rows) {
-  destroyFhDashChart('fhDashStateChart');
+  destroyFhDashChart(fhDashStateChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const floors = fhDashFloorsOf(rows);
   const datasets = FH_STATUS_KEYS.map((key, i) => ({
@@ -2800,7 +2806,7 @@ function renderFhDashboardStateChart(rows) {
   } catch (e) { console.error('State-per-floor chart render failed:', e); }
 }
 function renderFhDashboardTypeChart(rows) {
-  destroyFhDashChart('fhDashTypeChart');
+  destroyFhDashChart(fhDashTypeChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const types = [...new Set(rows.map(r => r.nozzle_type || 'None'))].sort();
   const counts = types.map(t => rows.filter(r => (r.nozzle_type || 'None') === t).length);
@@ -3640,8 +3646,8 @@ const SM_CONDITION_COLORS = ['#10b981','#f59e0b','#ef4444'];
 function smDashFloorsOf(rows) {
   return [...new Set(rows.map(r => r.floor).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
 }
-function destroySmDashChart(name) {
-  if (window[name]) { window[name].destroy(); window[name] = null; }
+function destroySmDashChart(chart) {
+  if (chart) chart.destroy();
 }
 function renderSmDashboardChart(rows, batch, matchCount) {
   const counts = { good:0, for_repair:0, for_replacement:0 };
@@ -3653,7 +3659,7 @@ function renderSmDashboardChart(rows, batch, matchCount) {
     `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
 
   const ctx = document.getElementById('sm-dash-chart');
-  destroySmDashChart('smDashChart');
+  destroySmDashChart(smDashChart);
   if (typeof Chart === 'undefined') {
     document.getElementById('sm-dash-chart-summary').textContent += ' (chart library unavailable)';
     return;
@@ -3674,7 +3680,7 @@ function renderSmDashboardChart(rows, batch, matchCount) {
   }
 }
 function renderSmDashboardStateChart(rows) {
-  destroySmDashChart('smDashStateChart');
+  destroySmDashChart(smDashStateChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const floors = smDashFloorsOf(rows);
   const datasets = SM_CONDITION_KEYS.map((key, i) => ({
@@ -3697,7 +3703,7 @@ function renderSmDashboardStateChart(rows) {
   } catch (e) { console.error('Condition-per-floor chart render failed:', e); }
 }
 function renderSmDashboardUpsChart(rows) {
-  destroySmDashChart('smDashUpsChart');
+  destroySmDashChart(smDashUpsChart);
   if (typeof Chart === 'undefined' || !rows.length) return;
   const counts = { good:0, defective:0, na:0 };
   rows.forEach(r => { if (counts[r.ups_status] !== undefined) counts[r.ups_status]++; });
