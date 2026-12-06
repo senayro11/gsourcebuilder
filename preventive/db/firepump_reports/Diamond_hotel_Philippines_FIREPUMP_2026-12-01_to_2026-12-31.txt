@@ -1,0 +1,2 @@
+unit_id|pump_tag|pump_type|date_checked|suction_psi|discharge_psi|start_test|condition|remarks|fuel_level|battery_voltage|oil_level|coolant_level|rpm|running_hours|amperage|controller_status
+FPUNIT001|FP1, pump room|electric||||not_tested|good|||||||||
