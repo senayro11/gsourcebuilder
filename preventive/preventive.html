@@ -479,14 +479,205 @@
       </div>
     </div>
 
-    <div class="tab-pane" id="tab-firepump">
-      <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>🚒 Fire Pump</h1></div></div>
-      <div class="card"><div class="empty-state">
-        <div class="icon">🚒</div>
-        <h3>Fire Pump Preventive Maintenance</h3>
-        <p>Configuration for this preventive type is coming soon.</p>
-      </div></div>
+    <!-- Fire Pump: Dashboard -->
+    <div class="tab-pane" id="tab-fp-dashboard">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>🏠 Fire Pump Dashboard</h1></div>
+      </div>
+      <div class="stats-grid" id="fp-dashboard-stats"></div>
+
+      <div class="page-header-row" style="margin-bottom:16px;margin-top:24px">
+        <div class="page-header"><h1 style="font-size:18px">📊 Status Overview</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fp-dash-filter-client" onchange="onFpDashboardClientChange()"><option value="">All Clients</option></select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date From</label>
+            <input type="date" id="fp-dash-filter-from" onchange="applyFpDashboardFilter()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date To</label>
+            <input type="date" id="fp-dash-filter-to" onchange="applyFpDashboardFilter()">
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="clearFpDashboardFilter()">✕ Clear</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">Condition Breakdown</div>
+          <div id="fp-dash-chart-summary" style="font-size:12px;color:var(--text2);margin-bottom:12px"></div>
+          <canvas id="fp-dash-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Start Test Result</div>
+          <canvas id="fp-dash-starttest-chart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:12px">Condition Per Pump Type</div>
+        <canvas id="fp-dash-type-chart" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚠️ All Problem Pumps in Range</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Pump Tag</th><th>Pump Type</th><th>Start Test</th><th>Condition</th><th>Remarks</th><th>Date Checked</th></tr></thead>
+            <tbody id="fp-dash-exceptions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
+
+    <!-- Fire Pump: Registry Units -- a client can register any mix of
+         Electric Fire Pump, Diesel Fire Pump and Jockey Pump. -->
+    <div class="tab-pane" id="tab-fp-units">
+      <div class="page-header-row" style="margin-bottom:16px" id="fp-unit-title-row">
+        <div class="page-header"><h1>📋 Registry Units</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fp-unit-filter-client" class="unit-filter-client-select" onchange="filterFpUnits()"><option value="">All Clients</option></select>
+          </div>
+          <button class="btn btn-ghost" style="height:37px;padding:0 20px" onclick="openFpGenerateModal()" data-perm="create">🔄 Generate Inspection</button>
+        </div>
+        <div style="display:flex;gap:8px" id="fp-unit-add-slot-actions">
+          <button class="btn btn-primary" style="height:37px;padding:0 20px" id="fp-unit-add-btn" onclick="openAddFpUnit()" data-perm="create">+ Add Unit</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Registered Pumps</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="fp-unit-filter-type" onchange="filterFpUnits()" style="width:170px">
+              <option value="">All Pump Types</option>
+              <option value="electric">Electric Fire Pump</option>
+              <option value="diesel">Diesel Fire Pump</option>
+              <option value="jockey">Jockey Pump</option>
+            </select>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="fp-unit-search" placeholder="Search pump tag, location..." oninput="filterFpUnits()">
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Pump Type</th><th>Pump Tag/Location</th><th>Rated Capacity (GPM)</th><th>Rated Pressure (PSI)</th><th>Problem Desc</th><th>Actions</th></tr></thead>
+            <tbody id="fp-unit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fire Pump: Inspection Log -->
+    <div class="tab-pane" id="tab-fp-log">
+      <div class="page-header-row" style="margin-bottom:16px" id="fp-log-title-row">
+        <div class="page-header"><h1>📝 Inspection Log</h1></div>
+      </div>
+
+      <div id="fp-batch-list-view">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="fp-batch-filter-client" style="width:240px" onchange="filterFpBatchList()"><option value="">All Clients</option></select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Generated Inspections</span>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="fp-batch-list-search" placeholder="Search client, date..." oninput="filterFpBatchList()">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Client</th><th>Date From</th><th>Date To</th><th>Actions</th></tr></thead>
+              <tbody id="fp-batch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="fp-batch-detail-view" style="display:none">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <button class="btn btn-ghost btn-sm" onclick="backToFpBatchList()">← Back to Inspection Log</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="fp-add-slot-actions">
+            <button class="btn btn-ghost btn-sm" onclick="printFirePump()">🖨 Print</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadFirePump()">⬇ Download</button>
+            <button class="btn btn-success btn-sm" onclick="generateFpAccomplishmentReport()" data-perm="edit">📄 Generate Report</button>
+            <button class="btn btn-primary btn-sm" id="fp-add-item-btn" onclick="openAddFpItem()" data-perm="edit" style="display:none">+ Add</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="fp-batch-detail-title">Batch</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <div class="fe-status-floor-row" style="display:flex;gap:8px">
+                <select id="fp-batch-detail-filter-status" onchange="filterFpBatchDetail()" style="flex:1;min-width:0">
+                  <option value="">All Conditions</option>
+                  <option value="exceptions">⚠️ Problem (not Good)</option>
+                  <option value="good">Good</option>
+                  <option value="for_repair">For Repair</option>
+                  <option value="for_replacement">For Replacement</option>
+                </select>
+                <select id="fp-batch-detail-filter-type" onchange="filterFpBatchDetail()" style="flex:1;min-width:0">
+                  <option value="">All Pump Types</option>
+                  <option value="electric">Electric Fire Pump</option>
+                  <option value="diesel">Diesel Fire Pump</option>
+                  <option value="jockey">Jockey Pump</option>
+                </select>
+              </div>
+              <div class="search-bar" style="max-width:260px">
+                <span>🔍</span>
+                <input type="text" id="fp-batch-detail-search" placeholder="Search pump tag, location..." oninput="filterFpBatchDetail()">
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="sticky-col">Pump Tag</th><th>Date Check</th><th>Suction (psi)</th><th>Discharge (psi)</th><th>Start Test</th><th>Condition</th><th>Remarks</th><th>Actions</th></tr></thead>
+              <tbody id="fp-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fire Pump: Accomplishment Reports -->
+    <div class="tab-pane" id="tab-fp-report">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>📄 Accomplishment Reports</h1></div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Client</label>
+          <select id="fp-report-filter-client" style="width:240px" onchange="filterFpReportList()"><option value="">All Clients</option></select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Generated Reports</span>
+          <div class="search-bar" style="max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="fp-report-list-search" placeholder="Search client, filename..." oninput="filterFpReportList()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Period</th><th>Filename</th><th>Generated</th><th>Actions</th></tr></thead>
+            <tbody id="fp-report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <div class="tab-pane" id="tab-transferpump">
       <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>🔄 Transfer Pump</h1></div></div>
       <div class="card"><div class="empty-state">
@@ -1200,6 +1391,173 @@
   </div>
 </div>
 
+<!-- Fire Pump: Add/Edit Unit Modal -->
+<div class="modal-backdrop" id="fp-unit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="fp-unit-modal-title">+ Add Unit</span>
+      <button class="modal-close" onclick="UI.closeModal('fp-unit-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Client *</label><select id="fp-uf-client"></select></div>
+    <div class="form-group"><label>Pump Type *</label>
+      <select id="fp-uf-type">
+        <option value="electric">Electric Fire Pump</option>
+        <option value="diesel">Diesel Fire Pump</option>
+        <option value="jockey">Jockey Pump</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Pump Tag/Location *</label><input type="text" id="fp-uf-tag" placeholder="e.g. FP-1, Pump Room"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Rated Capacity (GPM)</label><input type="number" id="fp-uf-capacity" step="0.1"></div>
+      <div class="form-group"><label>Rated Pressure (PSI)</label><input type="number" id="fp-uf-pressure" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="fp-uf-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fp-unit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFpUnit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Pump: Generate Inspection Modal -->
+<div class="modal-backdrop" id="fp-generate-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔄 Generate Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('fp-generate-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">Every pump currently registered for this client will be added to a new inspection batch for the date range below.</p>
+    <div class="form-group"><label>Client *</label><select id="fp-gen-client"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Date From *</label><input type="date" id="fp-gen-from"></div>
+      <div class="form-group"><label>Date To *</label><input type="date" id="fp-gen-to"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fp-generate-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFpGenerate()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Pump: Edit Inspection Entry Modal -- the diesel-only and
+     electric-only field groups show/hide depending on the unit's own
+     pump_type (jockey pump gets neither; see openFpConditionalFields()). -->
+<div class="modal-backdrop" id="fp-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="fp-modal-title">✏️ Edit Inspection Entry</span>
+      <button class="modal-close" onclick="UI.closeModal('fp-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="fpf-date"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Suction Pressure (psi)</label><input type="number" id="fpf-suction" step="0.1"></div>
+      <div class="form-group"><label>Discharge Pressure (psi)</label><input type="number" id="fpf-discharge" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Start Test</label>
+      <select id="fpf-starttest">
+        <option value="pass">Pass</option>
+        <option value="fail">Fail</option>
+        <option value="not_tested">Not Tested</option>
+      </select>
+    </div>
+    <div id="fpf-diesel-fields" style="display:none">
+      <div class="form-row">
+        <div class="form-group"><label>Fuel Level (%)</label><input type="number" id="fpf-fuel" step="1" min="0" max="100"></div>
+        <div class="form-group"><label>Battery Voltage (V)</label><input type="number" id="fpf-battery" step="0.1"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Engine Oil Level</label>
+          <select id="fpf-oil"><option value="good">Good</option><option value="low">Low</option></select>
+        </div>
+        <div class="form-group"><label>Coolant Level</label>
+          <select id="fpf-coolant"><option value="good">Good</option><option value="low">Low</option></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>RPM</label><input type="number" id="fpf-rpm" step="1"></div>
+        <div class="form-group"><label>Running Hours</label><input type="number" id="fpf-hours" step="0.1"></div>
+      </div>
+    </div>
+    <div id="fpf-electric-fields" style="display:none">
+      <div class="form-row">
+        <div class="form-group"><label>Motor Amperage (A)</label><input type="number" id="fpf-amperage" step="0.1"></div>
+        <div class="form-group"><label>Controller Status</label>
+          <select id="fpf-controller"><option value="normal">Normal</option><option value="alarm">Alarm</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="form-group"><label>Condition</label>
+      <select id="fpf-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="fpf-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('fp-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveFirePump()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Pump: Add Item to Open Inspection -->
+<div class="modal-backdrop" id="add-fp-item-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">+ Add Item to This Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('add-fp-item-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">For a pump found during inspection that isn't registered yet. It will be added to Registry Units and to this inspection.</p>
+    <div class="form-group"><label>Pump Type *</label>
+      <select id="fpai-type">
+        <option value="electric">Electric Fire Pump</option>
+        <option value="diesel">Diesel Fire Pump</option>
+        <option value="jockey">Jockey Pump</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Pump Tag/Location *</label><input type="text" id="fpai-tag" placeholder="e.g. FP-1, Pump Room"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Rated Capacity (GPM)</label><input type="number" id="fpai-capacity" step="0.1"></div>
+      <div class="form-group"><label>Rated Pressure (PSI)</label><input type="number" id="fpai-pressure" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="fpai-date"></div>
+    <div class="form-group"><label>Condition</label>
+      <select id="fpai-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="fpai-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('add-fp-item-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAddFpItem()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fire Pump: AI-generated Summary & Recommendation editor -->
+<div class="modal-backdrop" id="fp-ai-summary-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">🤖 Summary &amp; Recommendation</span>
+      <button class="modal-close" onclick="UI.closeModal('fp-ai-summary-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">AI-drafted based on this inspection's results. Edit freely before saving -- this is what gets printed on the report.</p>
+    <div class="form-group">
+      <textarea id="fp-ai-summary-text" rows="10" style="width:100%;font-family:inherit;font-size:13px;padding:10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text)" placeholder="Walang laman pa. Pindutin ang Regenerate with AI para gumawa ng draft."></textarea>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between">
+      <button class="btn btn-ghost" id="fp-ai-regenerate-btn" onclick="regenerateFpAiSummary()">🔄 Regenerate with AI</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="UI.closeModal('fp-ai-summary-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveFpAiSummary()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -1238,7 +1596,12 @@ const TABS = [
       { id:'tab-sm-log',       icon:'📝', label:'Inspection Log' },
       { id:'tab-sm-report',    icon:'📄', label:'Report' }
   ]},
-  { id:'tab-firepump',      icon:'🚒', label:'Fire Pump' },
+  { id:'tab-firepump',      icon:'🚒', label:'Fire Pump', children: [
+      { id:'tab-fp-dashboard', icon:'🏠', label:'Dashboard' },
+      { id:'tab-fp-units',     icon:'📋', label:'Registry Units' },
+      { id:'tab-fp-log',       icon:'📝', label:'Inspection Log' },
+      { id:'tab-fp-report',    icon:'📄', label:'Report' }
+  ]},
   { id:'tab-transferpump',  icon:'🔄', label:'Transfer Pump' },
   { id:'tab-fire-hose',     icon:'🚿', label:'Fire Hose & Cabinet', children: [
       { id:'tab-fh-dashboard', icon:'🏠', label:'Dashboard' },
@@ -1289,6 +1652,16 @@ function switchTab(tabId, el) {
     });
   }
   if (tabId==='tab-sm-report') loadSmAccomplishmentReports();
+  if (tabId==='tab-fp-dashboard') loadFpDashboard();
+  if (tabId==='tab-fp-units') loadFirePump();
+  if (tabId==='tab-fp-log') {
+    loadFpBatches().then(() => {
+      const savedBatchId = sessionStorage.getItem('preventive_fp_batch_id');
+      if (savedBatchId && allFpBatches.some(b => b.id === savedBatchId)) viewFpBatch(savedBatchId);
+      else backToFpBatchList();
+    });
+  }
+  if (tabId==='tab-fp-report') loadFpAccomplishmentReports();
   sessionStorage.setItem('preventive_last_tab', tabId);
 }
 UI.buildNavbar(user, 'Preventive Maintenance');
@@ -1320,6 +1693,17 @@ let currentSmBatch=null, currentSmBatchRows=[];
 let allSmAccomplishmentReports = [];
 let smAiSummaryReportId = null;
 
+// ---- Fire Pump state -- a client can register any mix of Electric Fire
+// Pump, Diesel Fire Pump and Jockey Pump; diesel/electric-only readings
+// are captured per-row but not shown as separate table columns (see the
+// fpf-diesel-fields/fpf-electric-fields modal groups). ----
+let allFirePumpUnits=[], allFpBatches=[], fpFilteredRows=[];
+let fpDashChart=null, fpDashTypeChart=null, fpDashStartTestChart=null;
+let editFpUnitId=null, editFirePumpId=null;
+let currentFpBatch=null, currentFpBatchRows=[];
+let allFpAccomplishmentReports = [];
+let fpAiSummaryReportId = null;
+
 function clientName(id) { return allClients.find(c=>c.id===id)?.client_name || id; }
 
 function populateClientSelects() {
@@ -1342,6 +1726,11 @@ function populateClientSelects() {
   if (smUnitFilterSel) { const cur = smUnitFilterSel.value; smUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; smUnitFilterSel.value = cur; }
   const smUnitModalSel = document.getElementById('sm-uf-client');
   if (smUnitModalSel) smUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
+
+  const fpUnitFilterSel = document.getElementById('fp-unit-filter-client');
+  if (fpUnitFilterSel) { const cur = fpUnitFilterSel.value; fpUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; fpUnitFilterSel.value = cur; }
+  const fpUnitModalSel = document.getElementById('fp-uf-client');
+  if (fpUnitModalSel) fpUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
 }
 
 // ---- Clients ----
@@ -2198,6 +2587,8 @@ function positionAddButton() {
   positionResponsiveButton('fh-unit-add-btn', 'fh-unit-title-row', 'fh-unit-add-slot-actions');
   positionResponsiveButton('sm-add-item-btn', 'sm-log-title-row', 'sm-add-slot-actions');
   positionResponsiveButton('sm-unit-add-btn', 'sm-unit-title-row', 'sm-unit-add-slot-actions');
+  positionResponsiveButton('fp-add-item-btn', 'fp-log-title-row', 'fp-add-slot-actions');
+  positionResponsiveButton('fp-unit-add-btn', 'fp-unit-title-row', 'fp-unit-add-slot-actions');
 }
 window.addEventListener('resize', positionAddButton);
 positionAddButton();
@@ -4472,6 +4863,985 @@ function deleteSmAccomplishmentReport(id) {
   UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
     UI.loading(true);
     try { await DB.remove('seismicAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadSmAccomplishmentReports(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ====================================================================
+// Fire Pump -- same Dashboard/Registry Units/Inspection Log/Report shape
+// as the other preventive types, but a client can register any mix of
+// Electric Fire Pump, Diesel Fire Pump and Jockey Pump. Universal
+// checks (Suction/Discharge Pressure, Start Test, Condition, Remarks)
+// are shown as Inspection Log table columns; diesel-only readings
+// (fuel/battery/oil/coolant/RPM/running hours) and electric-only
+// readings (motor amperage/controller status) are captured per-row but
+// only shown/edited in the Edit modal (see fpConditionalFieldsFor()),
+// not as extra table columns, since only one pump type's extra fields
+// are ever relevant for any given row.
+// ====================================================================
+const FP_TYPE_LABELS = { electric: 'Electric Fire Pump', diesel: 'Diesel Fire Pump', jockey: 'Jockey Pump' };
+function fpTypeLabel(v) { return FP_TYPE_LABELS[v] || v || '—'; }
+const FP_CONDITION_OPTIONS = [['good','Good'], ['for_repair','For Repair'], ['for_replacement','For Replacement']];
+const FP_STARTTEST_OPTIONS = [['pass','Pass'], ['fail','Fail'], ['not_tested','Not Tested']];
+const FP_EXCEPTION_CONDITIONS = ['for_repair','for_replacement'];
+function fpConditionLabel(v) { return (FP_CONDITION_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function fpStartTestLabel(v) { return (FP_STARTTEST_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function fpConditionSelect(unitId, condition) {
+  const colorMap = { good:'success', for_repair:'warning', for_replacement:'danger' };
+  const color = colorMap[condition] || 'text2';
+  return `<select class="fe-status-select" style="color:var(--${color})" data-perm="edit" onchange="updateFpCondition('${unitId}', this.value)">
+    ${FP_CONDITION_OPTIONS.map(([v,l]) => `<option value="${v}"${condition===v?' selected':''}>${l}</option>`).join('')}
+  </select>`;
+}
+async function updateFpCondition(unitId, newCondition) {
+  if (!currentFpBatch) return;
+  UI.loading(true, 'Updating condition...');
+  try {
+    const dateChecked = new Date().toISOString().split('T')[0];
+    await DB.withPath('preventive/db/firepump_reports', () => DB.update(currentFpBatch.filename, r=>r.unit_id===unitId, { condition: newCondition, date_checked: dateChecked }));
+    currentFpBatchRows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(currentFpBatch.filename, true));
+    UI.toast('Condition updated ✅','success');
+    filterFpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function fpUnitById(id) { return allFirePumpUnits.find(u=>u.id===id); }
+// Shows only the field group relevant to the given pump_type (diesel,
+// electric, or neither for jockey) in the Edit/Add-Item modals.
+function fpShowConditionalFields(prefix, pumpType) {
+  const diesel = document.getElementById(`${prefix}-diesel-fields`);
+  const electric = document.getElementById(`${prefix}-electric-fields`);
+  if (diesel) diesel.style.display = pumpType === 'diesel' ? '' : 'none';
+  if (electric) electric.style.display = pumpType === 'electric' ? '' : 'none';
+}
+
+// ---- Dashboard ----
+async function loadFpDashboard() {
+  UI.loading(true, 'Loading dashboard...');
+  try {
+    [allFirePumpUnits, allFpBatches] = await Promise.all([
+      DB.read('firePumpUnitsDB', true),
+      DB.read('firePumpBatchesDB', true)
+    ]);
+    renderFpDashboard();
+    populateFpDashboardClientFilter();
+    await presetFpDashboardDates();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function renderFpDashboard() {
+  const clientsWithUnits = new Set(allFirePumpUnits.map(u=>u.client_id)).size;
+  document.getElementById('fp-dashboard-stats').innerHTML = `
+    <div class="stat-card blue"><div class="stat-label">Registered Pumps</div><div class="stat-value">${allFirePumpUnits.length}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Clients with Pumps</div><div class="stat-value">${clientsWithUnits}</div></div>
+    <div class="stat-card green"><div class="stat-label">Generated Inspections</div><div class="stat-value">${allFpBatches.length}</div></div>`;
+}
+function populateFpDashboardClientFilter() {
+  const sel = document.getElementById('fp-dash-filter-client');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = cur;
+}
+async function presetFpDashboardDates() {
+  const client = document.getElementById('fp-dash-filter-client').value;
+  const candidates = client ? allFpBatches.filter(b => b.client_id === client) : allFpBatches;
+  const batch = latestBatchOf(candidates);
+  document.getElementById('fp-dash-filter-from').value = batch ? batch.date_from : '';
+  document.getElementById('fp-dash-filter-to').value = batch ? batch.date_to : '';
+  await applyFpDashboardFilter();
+}
+function clearFpDashboardFilter() {
+  document.getElementById('fp-dash-filter-client').value = '';
+  presetFpDashboardDates();
+}
+function onFpDashboardClientChange() {
+  presetFpDashboardDates();
+}
+async function applyFpDashboardFilter() {
+  const client = document.getElementById('fp-dash-filter-client').value;
+  const from = document.getElementById('fp-dash-filter-from').value;
+  const to = document.getElementById('fp-dash-filter-to').value;
+
+  let candidates = allFpBatches;
+  if (client) candidates = candidates.filter(b => b.client_id === client);
+  if (from) candidates = candidates.filter(b => b.date_to >= from);
+  if (to) candidates = candidates.filter(b => b.date_from <= to);
+
+  const batch = latestBatchOf(candidates);
+
+  let rows = [];
+  if (batch) {
+    try {
+      rows = (await DB.withPath('preventive/db/firepump_reports', () => DB.read(batch.filename, true)))
+        .map(r => ({ ...r, client_id: batch.client_id }));
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  }
+
+  renderFpDashboardChart(rows, batch, candidates.length);
+  renderFpDashboardStartTestChart(rows);
+  renderFpDashboardTypeChart(rows);
+  renderFpDashboardExceptions(rows);
+}
+const FP_CONDITION_LABELS = ['Good','For Repair','For Replacement'];
+const FP_CONDITION_KEYS   = ['good','for_repair','for_replacement'];
+const FP_CONDITION_COLORS = ['#10b981','#f59e0b','#ef4444'];
+function fpDashTypesOf(rows) {
+  return [...new Set(rows.map(r => r.pump_type).filter(Boolean))];
+}
+function destroyFpDashChart(chart) {
+  if (chart) chart.destroy();
+}
+function renderFpDashboardChart(rows, batch, matchCount) {
+  const counts = { good:0, for_repair:0, for_replacement:0 };
+  rows.forEach(r => { if (counts[r.condition] !== undefined) counts[r.condition]++; });
+  const problemCount = FP_EXCEPTION_CONDITIONS.reduce((sum,k) => sum + counts[k], 0);
+  const batchLabel = batch ? `${clientName(batch.client_id)}: ${UI.dateStr(batch.date_from)} – ${UI.dateStr(batch.date_to)}` : 'Walang batch na tumutugma';
+  const matchNote = matchCount > 1 ? ` (${matchCount} batch ang tumutugma, pinaka-huling isa ipinapakita)` : '';
+  document.getElementById('fp-dash-chart-summary').textContent =
+    `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
+
+  const ctx = document.getElementById('fp-dash-chart');
+  destroyFpDashChart(fpDashChart);
+  if (typeof Chart === 'undefined') {
+    document.getElementById('fp-dash-chart-summary').textContent += ' (chart library unavailable)';
+    return;
+  }
+  if (!rows.length) return;
+  try {
+    fpDashChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: FP_CONDITION_LABELS,
+        datasets: [{ data: FP_CONDITION_KEYS.map(k => counts[k]), backgroundColor: FP_CONDITION_COLORS }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } } }
+    });
+  } catch (e) {
+    console.error('Chart render failed:', e);
+    UI.toast('Hindi na-render ang chart: ' + e.message, 'error');
+  }
+}
+function renderFpDashboardStartTestChart(rows) {
+  destroyFpDashChart(fpDashStartTestChart);
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const counts = { pass:0, fail:0, not_tested:0 };
+  rows.forEach(r => { if (counts[r.start_test] !== undefined) counts[r.start_test]++; });
+  const colors = { pass:'#10b981', fail:'#ef4444', not_tested:'#64748b' };
+  try {
+    fpDashStartTestChart = new Chart(document.getElementById('fp-dash-starttest-chart'), {
+      type: 'doughnut',
+      data: { labels: FP_STARTTEST_OPTIONS.map(([,l])=>l), datasets: [{ data: FP_STARTTEST_OPTIONS.map(([k])=>counts[k]), backgroundColor: FP_STARTTEST_OPTIONS.map(([k])=>colors[k]) }] },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+    });
+  } catch (e) { console.error('Start test chart render failed:', e); }
+}
+function renderFpDashboardTypeChart(rows) {
+  destroyFpDashChart(fpDashTypeChart);
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const types = fpDashTypesOf(rows);
+  const datasets = FP_CONDITION_KEYS.map((key, i) => ({
+    label: FP_CONDITION_LABELS[i],
+    data: types.map(t => rows.filter(r => r.pump_type === t && r.condition === key).length),
+    backgroundColor: FP_CONDITION_COLORS[i]
+  }));
+  try {
+    fpDashTypeChart = new Chart(document.getElementById('fp-dash-type-chart'), {
+      type: 'bar',
+      data: { labels: types.map(fpTypeLabel), datasets },
+      options: {
+        scales: {
+          x: { stacked: true, ticks: { color: '#94a3b8', font: { size: 9 } } },
+          y: { stacked: true, ticks: { color: '#94a3b8' } }
+        },
+        plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } }
+      }
+    });
+  } catch (e) { console.error('Condition-per-pump-type chart render failed:', e); }
+}
+function renderFpDashboardExceptions(rows) {
+  const exceptions = rows.filter(r => FP_EXCEPTION_CONDITIONS.includes(r.condition));
+  document.getElementById('fp-dash-exceptions-tbody').innerHTML = exceptions.map(r => `
+    <tr>
+      <td>${clientName(r.client_id)}</td>
+      <td class="mono">${r.pump_tag}</td>
+      <td>${fpTypeLabel(r.pump_type)}</td>
+      <td>${fpStartTestLabel(r.start_test)}</td>
+      <td>${fpConditionLabel(r.condition)}</td>
+      <td>${r.remarks||'—'}</td>
+      <td>${r.date_checked||'—'}</td>
+    </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Walang problem pumps sa napiling range.</td></tr>';
+}
+
+async function loadFirePump() {
+  UI.loading(true, 'Loading registered pumps...');
+  try {
+    allFirePumpUnits = await DB.read('firePumpUnitsDB', true);
+    filterFpUnits();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Units ----
+function filterFpUnits() {
+  const client = document.getElementById('fp-unit-filter-client').value;
+  const type = document.getElementById('fp-unit-filter-type').value;
+  const q = (document.getElementById('fp-unit-search').value || '').trim().toLowerCase();
+  let rows = allFirePumpUnits;
+  if (client) rows = rows.filter(u => u.client_id === client);
+  if (type) rows = rows.filter(u => u.pump_type === type);
+  if (q) {
+    rows = rows.filter(u =>
+      (u.pump_tag||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (clientName(a.client_id)).localeCompare(clientName(b.client_id)) || (a.pump_tag||'').localeCompare(b.pump_tag||''));
+  renderFpUnits(rows);
+}
+function renderFpUnits(rows) {
+  document.getElementById('fp-unit-tbody').innerHTML = rows.map(u => `<tr>
+    <td>${clientName(u.client_id)}</td>
+    <td>${fpTypeLabel(u.pump_type)}</td>
+    <td class="mono">${u.pump_tag}</td>
+    <td>${u.rated_capacity_gpm||'—'}</td>
+    <td>${u.rated_pressure_psi||'—'}</td>
+    <td>${u.problem_desc||'—'}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="editFpUnit('${u.id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFpUnit('${u.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No pumps registered yet</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function openAddFpUnit() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  editFpUnitId = null;
+  document.getElementById('fp-uf-client').value = document.getElementById('fp-unit-filter-client').value || allClients[0].id;
+  document.getElementById('fp-uf-type').value = 'electric';
+  document.getElementById('fp-uf-tag').value = '';
+  document.getElementById('fp-uf-capacity').value = '';
+  document.getElementById('fp-uf-pressure').value = '';
+  document.getElementById('fp-uf-problem').value = '';
+  document.getElementById('fp-unit-modal-title').textContent = '+ Add Unit';
+  UI.openModal('fp-unit-modal');
+}
+function editFpUnit(id) {
+  const u = fpUnitById(id); if (!u) return;
+  editFpUnitId = id;
+  document.getElementById('fp-uf-client').value = u.client_id;
+  document.getElementById('fp-uf-type').value = u.pump_type || 'electric';
+  document.getElementById('fp-uf-tag').value = u.pump_tag;
+  document.getElementById('fp-uf-capacity').value = u.rated_capacity_gpm || '';
+  document.getElementById('fp-uf-pressure').value = u.rated_pressure_psi || '';
+  document.getElementById('fp-uf-problem').value = u.problem_desc || '';
+  document.getElementById('fp-unit-modal-title').textContent = '✏️ Edit Unit';
+  UI.openModal('fp-unit-modal');
+}
+async function saveFpUnit() {
+  const client = document.getElementById('fp-uf-client').value;
+  const tag = document.getElementById('fp-uf-tag').value.trim();
+  if (!client || !tag) { UI.toast('Fill in the required fields','warning'); return; }
+  const data = {
+    client_id: client, pump_type: document.getElementById('fp-uf-type').value, pump_tag: tag,
+    rated_capacity_gpm: document.getElementById('fp-uf-capacity').value,
+    rated_pressure_psi: document.getElementById('fp-uf-pressure').value,
+    problem_desc: document.getElementById('fp-uf-problem').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    if (editFpUnitId) {
+      await DB.update('firePumpUnitsDB', r=>r.id===editFpUnitId, data);
+      UI.toast('Updated ✅','success');
+    } else {
+      const all = await DB.read('firePumpUnitsDB', true);
+      await DB.insert('firePumpUnitsDB', { id: DB.nextId(all,'id','FPUNIT'), ...data, created_at: new Date().toISOString().split('T')[0] });
+      UI.toast('Added ✅','success');
+    }
+    UI.closeModal('fp-unit-modal');
+    await loadFirePump();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFpUnit(id) {
+  UI.confirm('Delete this pump? Its inspection history will stay on record but will no longer show pump tag/capacity details.', async () => {
+    UI.loading(true);
+    try { await DB.remove('firePumpUnitsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFirePump(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Generate Inspection ----
+function openFpGenerateModal() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  const sel = document.getElementById('fp-gen-client');
+  sel.innerHTML = allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = document.getElementById('fp-unit-filter-client').value || allClients[0].id;
+  document.getElementById('fp-gen-from').value = '';
+  document.getElementById('fp-gen-to').value = '';
+  UI.openModal('fp-generate-modal');
+}
+async function saveFpGenerate() {
+  const clientId = document.getElementById('fp-gen-client').value;
+  const dateFrom = document.getElementById('fp-gen-from').value;
+  const dateTo = document.getElementById('fp-gen-to').value;
+  if (!clientId || !dateFrom || !dateTo) { UI.toast('Fill in the required fields','warning'); return; }
+  if (dateTo < dateFrom) { UI.toast('Date To must be on or after Date From','warning'); return; }
+  const units = allFirePumpUnits.filter(u => u.client_id === clientId);
+  if (!units.length) { UI.toast('No pumps registered for this client yet','warning'); return; }
+  UI.loading(true, 'Generating...');
+  try {
+    const allBatches = await DB.read('firePumpBatchesDB', true);
+    const dup = allBatches.find(b => b.client_id===clientId && b.date_from===dateFrom && b.date_to===dateTo);
+    if (dup) { UI.toast('A batch for this client and date range already exists','warning'); UI.loading(false); return; }
+    const filename = `${sanitizeFilename(clientName(clientId))}_FIREPUMP_${dateFrom}_to_${dateTo}`;
+    const rows = units.map(u => ({
+      unit_id: u.id, pump_tag: u.pump_tag, pump_type: u.pump_type,
+      date_checked: '', suction_psi: '', discharge_psi: '', start_test: 'not_tested', condition: 'good', remarks: '',
+      fuel_level: '', battery_voltage: '', oil_level: '', coolant_level: '', rpm: '', running_hours: '',
+      amperage: '', controller_status: ''
+    }));
+    await DB.withPath('preventive/db/firepump_reports', async () => {
+      await DB.read(filename, true);
+      await DB.write(filename, rows, `Generate Fire Pump batch ${filename}`);
+    });
+    await DB.insert('firePumpBatchesDB', {
+      id: DB.nextId(allBatches,'id','FPBATCH'), client_id: clientId, date_from: dateFrom, date_to: dateTo,
+      filename, created_by: user.username, created_at: new Date().toISOString().split('T')[0]
+    });
+    UI.toast(`Generated ✅ (${rows.length} pump${rows.length===1?'':'s'})`,'success');
+    UI.closeModal('fp-generate-modal');
+    sessionStorage.removeItem('preventive_fp_batch_id');
+    switchTab('tab-fp-log', document.querySelector('.nav-item[data-tab="tab-fp-log"]'));
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Inspection Log: list of generated batches ----
+async function loadFpBatches() {
+  UI.loading(true, 'Loading inspection batches...');
+  try {
+    allFpBatches = await DB.read('firePumpBatchesDB', true);
+    const sel = document.getElementById('fp-batch-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterFpBatchList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterFpBatchList() {
+  const client = document.getElementById('fp-batch-filter-client').value;
+  const q = (document.getElementById('fp-batch-list-search').value || '').trim().toLowerCase();
+  let rows = allFpBatches;
+  if (client) rows = rows.filter(b => b.client_id === client);
+  if (q) {
+    rows = rows.filter(b =>
+      clientName(b.client_id).toLowerCase().includes(q) ||
+      (b.date_from||'').toLowerCase().includes(q) ||
+      (b.date_to||'').toLowerCase().includes(q) ||
+      UI.dateStr(b.date_from).toLowerCase().includes(q) ||
+      UI.dateStr(b.date_to).toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || (b.date_from||'').localeCompare(a.date_from||''));
+  renderFpBatchList(rows);
+}
+function renderFpBatchList(rows) {
+  document.getElementById('fp-batch-tbody').innerHTML = rows.map(b => `<tr>
+    <td>${clientName(b.client_id)}</td>
+    <td>${UI.dateStr(b.date_from)}</td>
+    <td>${UI.dateStr(b.date_to)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="viewFpBatch('${b.id}')" title="View">👁</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadFpBatch('${b.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFpBatch('${b.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No generated inspections yet — use "Generate Inspection" in Registry Units</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function deleteFpBatch(id) {
+  UI.confirm('Delete this generated inspection from the list? Its report file stays in the repository but will no longer appear here.', async () => {
+    UI.loading(true);
+    try { await DB.remove('firePumpBatchesDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFpBatches(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Inspection Log: one batch's rows (view + edit) ----
+async function viewFpBatch(id) {
+  const batch = allFpBatches.find(b=>b.id===id); if (!batch) return;
+  currentFpBatch = batch;
+  UI.loading(true, 'Loading batch...');
+  try {
+    currentFpBatchRows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(batch.filename, true));
+    document.getElementById('fp-batch-detail-title').textContent = `${clientName(batch.client_id)} — ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}`;
+    document.getElementById('fp-batch-detail-search').value = '';
+    filterFpBatchDetail();
+    document.getElementById('fp-batch-list-view').style.display = 'none';
+    document.getElementById('fp-batch-detail-view').style.display = '';
+    document.getElementById('fp-add-item-btn').style.display = '';
+    sessionStorage.setItem('preventive_fp_batch_id', id);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function backToFpBatchList() {
+  currentFpBatch = null; currentFpBatchRows = [];
+  document.getElementById('fp-batch-detail-view').style.display = 'none';
+  document.getElementById('fp-batch-list-view').style.display = '';
+  document.getElementById('fp-add-item-btn').style.display = 'none';
+  sessionStorage.removeItem('preventive_fp_batch_id');
+}
+function filterFpBatchDetail() {
+  const condition = document.getElementById('fp-batch-detail-filter-status').value;
+  const type = document.getElementById('fp-batch-detail-filter-type').value;
+  const q = (document.getElementById('fp-batch-detail-search').value || '').trim().toLowerCase();
+  let rows = currentFpBatchRows;
+  if (condition === 'exceptions') rows = rows.filter(r => FP_EXCEPTION_CONDITIONS.includes(r.condition));
+  else if (condition) rows = rows.filter(r => r.condition === condition);
+  if (type) rows = rows.filter(r => r.pump_type === type);
+  if (q) {
+    rows = rows.filter(r =>
+      (r.pump_tag||'').toLowerCase().includes(q) ||
+      (r.remarks||'').toLowerCase().includes(q)
+    );
+  }
+  renderFpBatchDetail(rows);
+}
+function renderFpBatchDetail(rows) {
+  rows = rows || currentFpBatchRows;
+  fpFilteredRows = rows;
+  document.getElementById('fp-tbody').innerHTML = rows.map(r => `<tr>
+    <td class="mono sticky-col">${r.pump_tag}</td>
+    <td>${UI.dateStr(r.date_checked)}</td>
+    <td>${r.suction_psi||'—'}</td>
+    <td>${r.discharge_psi||'—'}</td>
+    <td>${fpStartTestLabel(r.start_test)}</td>
+    <td>${fpConditionSelect(r.unit_id, r.condition)}</td>
+    <td>${r.remarks||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="editFirePump('${r.unit_id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFirePumpRow('${r.unit_id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text3)">No pumps found</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function editFirePump(unitId) {
+  const r = currentFpBatchRows.find(x=>x.unit_id===unitId); if (!r) return;
+  editFirePumpId = unitId;
+  document.getElementById('fp-modal-title').textContent = `✏️ Edit Inspection Entry — ${r.pump_tag}`;
+  document.getElementById('fpf-date').value = r.date_checked || new Date().toISOString().split('T')[0];
+  document.getElementById('fpf-suction').value = r.suction_psi || '';
+  document.getElementById('fpf-discharge').value = r.discharge_psi || '';
+  document.getElementById('fpf-starttest').value = r.start_test || 'not_tested';
+  document.getElementById('fpf-fuel').value = r.fuel_level || '';
+  document.getElementById('fpf-battery').value = r.battery_voltage || '';
+  document.getElementById('fpf-oil').value = r.oil_level || 'good';
+  document.getElementById('fpf-coolant').value = r.coolant_level || 'good';
+  document.getElementById('fpf-rpm').value = r.rpm || '';
+  document.getElementById('fpf-hours').value = r.running_hours || '';
+  document.getElementById('fpf-amperage').value = r.amperage || '';
+  document.getElementById('fpf-controller').value = r.controller_status || 'normal';
+  document.getElementById('fpf-condition').value = r.condition || 'good';
+  document.getElementById('fpf-remarks').value = r.remarks || '';
+  fpShowConditionalFields('fpf', r.pump_type);
+  UI.openModal('fp-modal');
+}
+async function saveFirePump() {
+  if (!currentFpBatch) return;
+  const r = currentFpBatchRows.find(x=>x.unit_id===editFirePumpId);
+  const pumpType = r ? r.pump_type : '';
+  const data = {
+    date_checked: document.getElementById('fpf-date').value,
+    suction_psi: document.getElementById('fpf-suction').value,
+    discharge_psi: document.getElementById('fpf-discharge').value,
+    start_test: document.getElementById('fpf-starttest').value,
+    condition: document.getElementById('fpf-condition').value,
+    remarks: document.getElementById('fpf-remarks').value.trim(),
+    fuel_level: pumpType === 'diesel' ? document.getElementById('fpf-fuel').value : '',
+    battery_voltage: pumpType === 'diesel' ? document.getElementById('fpf-battery').value : '',
+    oil_level: pumpType === 'diesel' ? document.getElementById('fpf-oil').value : '',
+    coolant_level: pumpType === 'diesel' ? document.getElementById('fpf-coolant').value : '',
+    rpm: pumpType === 'diesel' ? document.getElementById('fpf-rpm').value : '',
+    running_hours: pumpType === 'diesel' ? document.getElementById('fpf-hours').value : '',
+    amperage: pumpType === 'electric' ? document.getElementById('fpf-amperage').value : '',
+    controller_status: pumpType === 'electric' ? document.getElementById('fpf-controller').value : ''
+  };
+  UI.loading(true,'Saving...');
+  try {
+    await DB.withPath('preventive/db/firepump_reports', () => DB.update(currentFpBatch.filename, r=>r.unit_id===editFirePumpId, data));
+    currentFpBatchRows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(currentFpBatch.filename, true));
+    await DB.update('firePumpUnitsDB', r=>r.id===editFirePumpId, { problem_desc: data.remarks });
+    allFirePumpUnits = await DB.read('firePumpUnitsDB', true);
+    UI.toast('Updated ✅','success');
+    UI.closeModal('fp-modal');
+    filterFpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFirePumpRow(unitId) {
+  if (!currentFpBatch) return;
+  UI.confirm('Delete this pump? It will be removed from this inspection and from Registry Units, so it won\'t appear in future generated inspections either.', async () => {
+    UI.loading(true);
+    try {
+      await DB.withPath('preventive/db/firepump_reports', () => DB.remove(currentFpBatch.filename, r=>r.unit_id===unitId));
+      await DB.remove('firePumpUnitsDB', r=>r.id===unitId);
+      currentFpBatchRows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(currentFpBatch.filename, true));
+      allFirePumpUnits = await DB.read('firePumpUnitsDB', true);
+      UI.toast('Deleted','success');
+      filterFpBatchDetail();
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+function openAddFpItem() {
+  if (!currentFpBatch) return;
+  document.getElementById('fpai-type').value = 'electric';
+  document.getElementById('fpai-tag').value = '';
+  document.getElementById('fpai-capacity').value = '';
+  document.getElementById('fpai-pressure').value = '';
+  document.getElementById('fpai-date').value = '';
+  document.getElementById('fpai-condition').value = 'good';
+  document.getElementById('fpai-remarks').value = '';
+  UI.openModal('add-fp-item-modal');
+}
+async function saveAddFpItem() {
+  if (!currentFpBatch) return;
+  const tag = document.getElementById('fpai-tag').value.trim();
+  if (!tag) { UI.toast('Fill in the required fields','warning'); return; }
+  const pumpType = document.getElementById('fpai-type').value;
+  UI.loading(true,'Adding...');
+  try {
+    const allUnits = await DB.read('firePumpUnitsDB', true);
+    const newUnit = {
+      id: DB.nextId(allUnits,'id','FPUNIT'), client_id: currentFpBatch.client_id,
+      pump_type: pumpType, pump_tag: tag,
+      rated_capacity_gpm: document.getElementById('fpai-capacity').value,
+      rated_pressure_psi: document.getElementById('fpai-pressure').value,
+      problem_desc: document.getElementById('fpai-remarks').value.trim(),
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    await DB.insert('firePumpUnitsDB', newUnit);
+    allFirePumpUnits = [...allUnits, newUnit];
+    await DB.withPath('preventive/db/firepump_reports', () => DB.insert(currentFpBatch.filename, {
+      unit_id: newUnit.id, pump_tag: tag, pump_type: pumpType,
+      date_checked: document.getElementById('fpai-date').value,
+      suction_psi: '', discharge_psi: '', start_test: 'not_tested',
+      condition: document.getElementById('fpai-condition').value,
+      remarks: document.getElementById('fpai-remarks').value.trim(),
+      fuel_level: '', battery_voltage: '', oil_level: '', coolant_level: '', rpm: '', running_hours: '',
+      amperage: '', controller_status: ''
+    }));
+    currentFpBatchRows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(currentFpBatch.filename, true));
+    UI.toast('Added ✅','success');
+    UI.closeModal('add-fp-item-modal');
+    filterFpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- AI-generated Summary & Recommendation (same pattern as Seismic:
+// stored as its own plain text file, never pipe-delimited) ----
+function fpSummaryPath(filename) { return `preventive/db/firepump_reports/${filename}.summary.txt`; }
+async function readFpSummaryFile(filename) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${fpSummaryPath(filename)}?ref=${branch}`;
+  const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+  if (!res.ok) return '';
+  return (await res.text()).trim();
+}
+async function writeFpSummaryFile(filename, text) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const path = fpSummaryPath(filename);
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+  let sha;
+  const existing = await fetch(`${url}?ref=${branch}`, { headers });
+  if (existing.ok) sha = (await existing.json()).sha;
+  const body = { message: `Update fire pump report summary for ${filename}`, content: btoa(unescape(encodeURIComponent(text))), branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Save error ${res.status}`);
+  }
+}
+const FP_AI_SYSTEM_PROMPT = `Ikaw ay isang inspection engineer na sumusulat ng maikling summary paragraph at recommendation para sa isang Fire Pump Preventive Maintenance accomplishment report. Sumulat ka base LAMANG sa ibinigay na inspection data -- huwag mag-imbento ng detalye. Sumulat ng 1 hanggang 2 maikling paragraph: una, buod ng kalagayan ng mga fire pump (electric, diesel, jockey) na na-inspect, kasama ang start test result at mahahalagang readings kung may problema (hal. defective battery, low fuel, low oil); pangalawa, malinaw na rekomendasyon. Plain text lang ang isusulat mo, walang markdown, walang bullet points, propesyonal ang tono, Ingles o Taglish.`;
+function buildFpAiUserPrompt(batch, rows) {
+  const lines = rows.map(r => {
+    const extra = [];
+    if (r.pump_type === 'diesel') {
+      if (r.fuel_level) extra.push(`Fuel ${r.fuel_level}%`);
+      if (r.battery_voltage) extra.push(`Battery ${r.battery_voltage}V`);
+      if (r.oil_level) extra.push(`Oil ${r.oil_level}`);
+      if (r.coolant_level) extra.push(`Coolant ${r.coolant_level}`);
+      if (r.rpm) extra.push(`${r.rpm} RPM`);
+      if (r.running_hours) extra.push(`${r.running_hours} running hrs`);
+    } else if (r.pump_type === 'electric') {
+      if (r.amperage) extra.push(`${r.amperage}A`);
+      if (r.controller_status) extra.push(`Controller ${r.controller_status}`);
+    }
+    return `- ${r.pump_tag} (${fpTypeLabel(r.pump_type)}): Suction ${r.suction_psi||'N/A'} psi, Discharge ${r.discharge_psi||'N/A'} psi, Start Test = ${fpStartTestLabel(r.start_test)}${extra.length?`, ${extra.join(', ')}`:''}, Condition = ${fpConditionLabel(r.condition)}${r.remarks?`, Remarks: ${r.remarks}`:''}`;
+  });
+  return `Client: ${clientName(batch.client_id)}\nInspection period: ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}\n\nPer-pump results:\n${lines.join('\n')}`;
+}
+async function tryGenerateFpAiDraft(report) {
+  try {
+    const data = await getFpBatchAndRowsForReport(report.id);
+    if (!data) return '';
+    if (typeof AIAssistant === 'undefined' || !AIAssistant.askAI) {
+      UI.toast('AI assistant is not available on this page (check js/config-ai.js)','warning');
+      return '';
+    }
+    return await AIAssistant.askAI(FP_AI_SYSTEM_PROMPT, buildFpAiUserPrompt(data.batch, data.rows));
+  } catch(e) {
+    UI.toast('Hindi na-generate ang AI draft: '+e.message,'warning');
+    return '';
+  }
+}
+async function openFpAiSummaryModal(reportId, autoGenerateIfEmpty) {
+  fpAiSummaryReportId = reportId;
+  const report = allFpAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return; }
+  document.getElementById('fp-ai-summary-text').value = '';
+  UI.openModal('fp-ai-summary-modal');
+  UI.loading(true, 'Loading summary...');
+  try {
+    let text = await readFpSummaryFile(report.filename);
+    if (!text && autoGenerateIfEmpty) {
+      UI.loading(true, 'Generating AI draft...');
+      text = await tryGenerateFpAiDraft(report);
+    }
+    document.getElementById('fp-ai-summary-text').value = text || '';
+  } catch(e) {
+    UI.toast('Error loading summary: '+e.message,'error');
+  }
+  UI.loading(false);
+}
+async function regenerateFpAiSummary() {
+  const report = allFpAccomplishmentReports.find(r => r.id === fpAiSummaryReportId);
+  if (!report) return;
+  const btn = document.getElementById('fp-ai-regenerate-btn');
+  btn.disabled = true; btn.textContent = '🤖 Generating...';
+  try {
+    const text = await tryGenerateFpAiDraft(report);
+    if (text) document.getElementById('fp-ai-summary-text').value = text;
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Regenerate with AI';
+  }
+}
+async function saveFpAiSummary() {
+  const report = allFpAccomplishmentReports.find(r => r.id === fpAiSummaryReportId);
+  if (!report) return;
+  const text = document.getElementById('fp-ai-summary-text').value;
+  UI.loading(true, 'Saving...');
+  try {
+    await writeFpSummaryFile(report.filename, text);
+    UI.toast('Saved ✅','success');
+    UI.closeModal('fp-ai-summary-modal');
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function getFpSummaryForBatch(batchId) {
+  if (!allFpAccomplishmentReports.length) allFpAccomplishmentReports = await DB.read('firePumpAccomplishmentReportsDB', true);
+  const report = allFpAccomplishmentReports.find(r => r.batch_id === batchId);
+  if (!report) return '';
+  return await readFpSummaryFile(report.filename).catch(() => '');
+}
+
+// ---- Report generation (Word-compatible HTML) ----
+const FP_PRINT_CONDITION_COLOR = { good: '#2e7d32', for_repair: '#e8a33d', for_replacement: '#c62828' };
+function fpConditionBadgeHtml(condition) {
+  const bg = FP_PRINT_CONDITION_COLOR[condition] || '#9e9e9e';
+  return `<span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${bg};color:#fff;font-weight:600;font-size:10px">${fpConditionLabel(condition)}</span>`;
+}
+function fpExtraReadingsText(r) {
+  if (r.pump_type === 'diesel') {
+    return [r.fuel_level?`Fuel ${r.fuel_level}%`:'', r.battery_voltage?`Batt ${r.battery_voltage}V`:'', r.oil_level?`Oil ${r.oil_level}`:'', r.coolant_level?`Coolant ${r.coolant_level}`:'', r.rpm?`${r.rpm} RPM`:'', r.running_hours?`${r.running_hours} hrs`:''].filter(Boolean).join(', ');
+  }
+  if (r.pump_type === 'electric') {
+    return [r.amperage?`${r.amperage}A`:'', r.controller_status?`Controller: ${r.controller_status}`:''].filter(Boolean).join(', ');
+  }
+  return '';
+}
+function fpReportTableRows(rows, remarksLabel) {
+  return `<table style="margin-bottom:24px">
+  <tbody>
+  <tr class="fe-report-head"><td>Pump Tag</td><td>Type</td><td>Date Checked</td><td>Suction (psi)</td><td>Discharge (psi)</td><td>Start Test</td><td>Extra Readings</td><td>Condition</td><td>${remarksLabel}</td></tr>
+  ${rows.map(r=>`<tr><td>${r.pump_tag}</td><td>${fpTypeLabel(r.pump_type)}</td><td>${UI.dateStr(r.date_checked)}</td><td>${r.suction_psi||''}</td><td>${r.discharge_psi||''}</td><td>${fpStartTestLabel(r.start_test)}</td><td>${fpExtraReadingsText(r)||'—'}</td><td style="text-align:center">${fpConditionBadgeHtml(r.condition)}</td><td>${r.remarks||''}</td></tr>`).join('')}
+  </tbody>
+  </table>`;
+}
+async function buildFirePumpCoverPageHtml(batch, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo   = globalConfigValue(cfg, 'logo');
+  const companyName   = globalConfigValue(cfg, 'company_name');
+  const companyAddr   = globalConfigValue(cfg, 'address');
+  const companyPhones = [globalConfigValue(cfg, 'contact_number'), globalConfigValue(cfg, 'telephone')].filter(Boolean).join(' / ');
+  const monthNum = parseInt((batch.date_from || '').slice(5, 7), 10);
+  const year = (batch.date_from || '').slice(0, 4);
+  const cp = allClientPreventives.find(cp => cp.client_id === batch.client_id && cp.preventive_type === 'fire_pump');
+  const frequency = cp?.frequency ? cp.frequency.toUpperCase() : '';
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const photoUrl = client?.photo ? siteUrl('preventive/' + client.photo) : '';
+  const logoBox  = 'width="193" height="73" style="width:2.01in;height:0.76in;object-fit:contain;margin-bottom:8px"';
+  const photoBox = 'width="263" height="400" style="width:2.74in;height:4.17in;object-fit:cover;border-radius:6px;margin-bottom:16px"';
+  return `
+  <div class="fe-cover" style="text-align:center;padding-top:30px">
+    ${logoUrl ? `<img src="${logoUrl}" ${logoBox}><br>` : ''}
+    ${companyName ? `<div style="font-weight:700;font-size:13px">${companyName}</div>` : ''}
+    ${companyAddr ? `<div style="font-size:11px;margin-top:2px">${companyAddr}</div>` : ''}
+    ${companyPhones ? `<div style="font-size:11px">Tel no: ${companyPhones}</div>` : ''}
+    <div style="color:#d32f2f;font-weight:700;font-size:22px;letter-spacing:.5px;margin:36px 0 8px">PREVENTIVE MAINTENANCE</div>
+    <div style="font-size:14px;margin-bottom:28px">Inspection Report of fire pumps</div>
+    ${frequency ? `<div style="font-weight:700;font-size:14px">${frequency}</div>` : ''}
+    <div style="font-size:13px;margin-bottom:28px">${MONTH_NAMES[monthNum] || ''} ${year}</div>
+    ${photoUrl ? `<img src="${photoUrl}" ${photoBox}><br>` : ''}
+    <div style="font-weight:700;font-size:16px;text-transform:uppercase">${client ? client.client_name : ''}</div>
+    ${client?.address ? `<div style="font-size:12px;color:#555;margin-top:4px">${client.address}</div>` : ''}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+function fpConditionTableHtml(rows) {
+  const types = fpDashTypesOf(rows);
+  const bodyRows = types.map(t => {
+    const typeRows = rows.filter(r => r.pump_type === t);
+    const cells = FP_CONDITION_KEYS.map(key => typeRows.filter(r => r.condition === key).length);
+    return `<tr><td>${fpTypeLabel(t)}</td>${cells.map(c => `<td style="text-align:center">${c}</td>`).join('')}</tr>`;
+  }).join('');
+  return `
+  <table>
+    <tbody>
+    <tr><td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Pump Type</td>${FP_CONDITION_LABELS.map(l => `<td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">${l}</td>`).join('')}</tr>
+    ${bodyRows}
+    </tbody>
+  </table>`;
+}
+async function buildFirePumpDashboardPageHtml(batch, rows, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo = globalConfigValue(cfg, 'logo');
+  const companyAddr = globalConfigValue(cfg, 'address');
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const logoHtml = logoUrl
+    ? `<img src="${logoUrl}" width="115" height="43" style="width:1.2in;height:0.45in;object-fit:contain">`
+    : '';
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+    <div>
+      ${logoHtml}
+      ${companyAddr ? `<div style="font-size:11px;margin-top:4px">Address: ${companyAddr}</div>` : ''}
+      ${client ? `<div style="font-size:11px">Client: ${client.client_name}</div>` : ''}
+    </div>
+    <div style="font-size:18px;font-weight:700;text-align:center">Dashboard</div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      Date start: ${UI.dateStr(batch.date_from)}<br>Date Finished: ${UI.dateStr(batch.date_to)}
+    </div>
+  </div>
+  <div class="fe-dash-compact">
+  ${fpConditionTableHtml(rows)}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+async function buildFirePumpReportHtml(batch, rows, summaryText) {
+  batch = batch || currentFpBatch;
+  rows = rows || fpFilteredRows || [];
+  const client   = batch ? clientName(batch.client_id) : '';
+  const monthNum = batch ? parseInt((batch.date_from||'').slice(5,7), 10) : null;
+  const year     = batch ? (batch.date_from||'').slice(0,4) : '';
+  const good      = rows.filter(r => r.condition === 'good');
+  const exceptions = rows.filter(r => r.condition !== 'good');
+  const cfg = await readGlobalConfig().catch(() => []);
+  const coverPage = await buildFirePumpCoverPageHtml(batch, cfg);
+  const dashboardPage = await buildFirePumpDashboardPageHtml(batch, rows, cfg);
+  const dateRangeHtml = `
+  <p style="text-align:right;font-size:11px;color:#64748b;margin-bottom:16px">
+    Date Start: ${UI.dateStr(batch?.date_from)}<br>Date Finished: ${UI.dateStr(batch?.date_to)}
+  </p>`;
+  const exceptionsSection = exceptions.length ? `
+  ${dateRangeHtml}
+  <div style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.5px">Pumps For Repair or Replacement</div>
+  ${fpReportTableRows(exceptions, 'Remarks')}` : '';
+  const pageBreakHtml = '<br clear="all" style="mso-special-character:line-break;page-break-before:always">';
+  const goodSection = good.length ? `
+  ${exceptions.length ? pageBreakHtml : ''}
+  ${dateRangeHtml}
+  <div style="background:#d32f2f;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:10px;letter-spacing:.5px">ALL GOOD FIRE PUMP RECORD SHEET</div>
+  <p style="text-align:center;font-weight:700;margin-bottom:2px">Preventive Maintenance of ${MONTH_NAMES[monthNum]||''} ${year}</p>
+  <p style="text-align:center;font-weight:700;color:#b8860b;margin-bottom:12px">${client}</p>
+  ${fpReportTableRows(good, 'Remarks')}` : '';
+  const summarySection = summaryText ? `${pageBreakHtml}${smSummarySectionHtml(summaryText)}` : '';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Fire Pump Report</title>
+  <style>
+    @page Section1{size:8.5in 11in;margin:1.0in 0.5in 1.0in 0.8in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0}
+    div.Section1{page:Section1}
+    body{font-family:Arial,sans-serif;padding:0;color:#1e293b;margin:0}
+    p{margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    td{border:1px solid #cbd5e1;padding:4px 8px;text-align:left;vertical-align:middle;margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0;line-height:1.2;mso-line-height-rule:exactly}
+    .fe-report-head td{background:#6b1e1e;color:#fff;font-weight:700;text-align:center}
+    tbody tr:nth-child(even){background:#f5f5f5}
+    .fe-dash-compact table{font-size:9px}
+    .fe-dash-compact td{padding:2px 4px}
+  </style></head><body>
+  <div class="Section1">
+  ${coverPage}
+  ${dashboardPage}
+  ${exceptionsSection}
+  ${goodSection}
+  ${summarySection}
+  <p style="font-size:10px;color:#94a3b8;margin-top:16px">Generated: ${new Date().toLocaleString('en-PH')}</p>
+  </div>
+  </body></html>`;
+}
+async function printFpReportHtml(batch, rows, summaryText) {
+  if (!rows.length) { UI.toast('No records to print','warning'); return; }
+  const win = window.open('', '_blank');
+  win.document.write(await buildFirePumpReportHtml(batch, rows, summaryText));
+  win.document.close();
+  setTimeout(() => { win.focus(); win.print(); }, 300);
+}
+async function printFirePump() {
+  const summaryText = currentFpBatch ? await getFpSummaryForBatch(currentFpBatch.id).catch(() => '') : '';
+  await printFpReportHtml(currentFpBatch, fpFilteredRows, summaryText);
+}
+async function downloadFpReport(batch, rows, filenameOverride, summaryText) {
+  if (!rows.length) { UI.toast('No records to download','warning'); return; }
+  const blob = new Blob(['﻿', await buildFirePumpReportHtml(batch, rows, summaryText)], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filenameOverride || (batch ? batch.filename : 'Fire_Pump_Report_' + new Date().toISOString().split('T')[0])}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+async function downloadFirePump() {
+  const summaryText = currentFpBatch ? await getFpSummaryForBatch(currentFpBatch.id).catch(() => '') : '';
+  await downloadFpReport(currentFpBatch, fpFilteredRows, undefined, summaryText);
+}
+async function downloadFpBatch(id) {
+  const batch = allFpBatches.find(b=>b.id===id); if (!batch) return;
+  UI.loading(true, 'Preparing download...');
+  try {
+    const rows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(batch.filename, true));
+    const summaryText = await getFpSummaryForBatch(batch.id).catch(() => '');
+    await downloadFpReport(batch, rows, undefined, summaryText);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Accomplishment Reports ----
+async function generateFpAccomplishmentReport() {
+  if (!currentFpBatch) return;
+  if (!currentFpBatchRows.length) { UI.toast('No records in this batch to generate a report from','warning'); return; }
+  UI.loading(true, 'Generating report...');
+  let report;
+  try {
+    const all = await DB.read('firePumpAccomplishmentReportsDB', true);
+    report = all.find(r => r.batch_id === currentFpBatch.id);
+    if (report) {
+      allFpAccomplishmentReports = all;
+      UI.toast(`Already generated (${report.filename}.doc) — see the Report tab`,'info', 4000);
+    } else {
+      const year  = currentFpBatch.date_from.slice(0,4);
+      const month = currentFpBatch.date_from.slice(5,7);
+      report = {
+        id: DB.nextId(all, 'id', 'FPRPT'),
+        batch_id: currentFpBatch.id, client_id: currentFpBatch.client_id,
+        year, month,
+        filename: `${year}-${month}-${slugify(clientName(currentFpBatch.client_id))}-firepump-report`,
+        created_by: user.username,
+        created_at: new Date().toISOString().split('T')[0]
+      };
+      await DB.insert('firePumpAccomplishmentReportsDB', report);
+      allFpAccomplishmentReports = [...all, report];
+      UI.toast('Report generated ✅ — see the Report tab','success');
+    }
+  } catch(e) { UI.loading(false); UI.toast('Error: '+e.message,'error'); return; }
+  UI.loading(false);
+  await openFpAiSummaryModal(report.id, true);
+}
+async function loadFpAccomplishmentReports() {
+  UI.loading(true, 'Loading reports...');
+  try {
+    allFpAccomplishmentReports = await DB.read('firePumpAccomplishmentReportsDB', true);
+    const sel = document.getElementById('fp-report-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterFpReportList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterFpReportList() {
+  const client = document.getElementById('fp-report-filter-client').value;
+  const q = (document.getElementById('fp-report-list-search').value || '').trim().toLowerCase();
+  let rows = allFpAccomplishmentReports;
+  if (client) rows = rows.filter(r => r.client_id === client);
+  if (q) {
+    rows = rows.filter(r =>
+      clientName(r.client_id).toLowerCase().includes(q) ||
+      (r.filename||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => `${b.year}${b.month}`.localeCompare(`${a.year}${a.month}`) || (b.created_at||'').localeCompare(a.created_at||''));
+  renderFpReportList(rows);
+}
+function renderFpReportList(rows) {
+  document.getElementById('fp-report-tbody').innerHTML = rows.map(r => `<tr>
+    <td>${clientName(r.client_id)}</td>
+    <td>${MONTH_NAMES[parseInt(r.month,10)] || r.month} ${r.year}</td>
+    <td class="mono">${r.filename}.doc</td>
+    <td>${UI.dateStr(r.created_at)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="openFpAiSummaryModal('${r.id}', false)" data-perm="edit" title="Edit Summary &amp; Recommendation">🤖</button>
+      <button class="btn btn-ghost btn-sm" onclick="printFpAccomplishmentReport('${r.id}')" title="Print">🖨</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadFpAccomplishmentReport('${r.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFpAccomplishmentReport('${r.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No generated reports yet — use "Generate Report" in Inspection Log</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+async function getFpBatchAndRowsForReport(reportId) {
+  const report = allFpAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return null; }
+  if (!allFpBatches.length) allFpBatches = await DB.read('firePumpBatchesDB', true);
+  const batch = allFpBatches.find(b => b.id === report.batch_id);
+  if (!batch) { UI.toast('The underlying inspection batch for this report no longer exists','error'); return null; }
+  const rows = await DB.withPath('preventive/db/firepump_reports', () => DB.read(batch.filename, true));
+  return { batch, rows, report };
+}
+async function printFpAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing report...');
+  try {
+    const data = await getFpBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readFpSummaryFile(data.report.filename).catch(() => '');
+      await printFpReportHtml(data.batch, data.rows, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function downloadFpAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing download...');
+  try {
+    const data = await getFpBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readFpSummaryFile(data.report.filename).catch(() => '');
+      await downloadFpReport(data.batch, data.rows, data.report.filename, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteFpAccomplishmentReport(id) {
+  UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
+    UI.loading(true);
+    try { await DB.remove('firePumpAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFpAccomplishmentReports(); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
