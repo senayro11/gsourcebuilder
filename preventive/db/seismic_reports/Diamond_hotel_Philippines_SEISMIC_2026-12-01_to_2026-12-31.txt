@@ -2,4 +2,4 @@ unit_id|floor|location|date_checked|ups_status|condition|remarks
 SMUNIT001|27F|TTC Room|2026-12-08|good|good|
 SMUNIT002|15F|TTC Room|2026-12-08|defective|good|Battery mode is not working
 SMUNIT003|Basement 2|TTC Room|2026-12-08|good|good|
-SMUNIT004|GF|Telex Room||na|good|
+SMUNIT004|GF|Telex Room|2026-12-08|good|good|
