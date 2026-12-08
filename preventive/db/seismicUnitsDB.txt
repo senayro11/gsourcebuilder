@@ -2,4 +2,4 @@ id|client_id|floor|location|problem_desc|created_at
 SMUNIT001|CLI001|27F|TTC Room|Battery mode is not working|2026-12-05
 SMUNIT002|CLI001|15F|TTC Room||2026-12-05
 SMUNIT003|CLI001|Basement 2|TTC Room||2026-12-05
-SMUNIT004|CLI001|Basement 2|Telex||2026-12-08
+SMUNIT004|CLI001|GF|Telex||2026-12-08
