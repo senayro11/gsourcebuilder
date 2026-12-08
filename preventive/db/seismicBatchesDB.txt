@@ -1,2 +1,1 @@
 id|client_id|date_from|date_to|filename|created_by|created_at
-SMBATCH001|CLI001|2026-12-01|2026-12-31|Diamond_hotel_Philippines_SEISMIC_2026-12-01_to_2026-12-31|superadmin|2026-12-08
