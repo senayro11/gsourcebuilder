@@ -1,2 +1,3 @@
 id|client_id|pump_type|pump_tag|rated_capacity_gpm|rated_pressure_psi|problem_desc|created_at
 FPUNIT001|CLI001|electric|FP1, pump room|5|200||2026-12-06
+FPUNIT002|CLI002|electric|FP-1 Low zone, B1 Pump Room|30|160||2026-12-08
