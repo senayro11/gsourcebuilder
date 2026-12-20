@@ -675,7 +675,9 @@
         // Undo whatever this entry previously did to a cash source before
         // applying the (possibly different) source/amount below -- avoids
         // double-counting or leaving a stale deduction/credit behind.
-        await reverseLinkedCashTransactions(editEntryId);
+        // Restricted to expense/income transactions so editing an
+        // already-paid debt's other fields never reverses its payment.
+        await reverseLinkedCashTransactions(editEntryId, ['expense','income']);
       } else {
         const all=await DB.read('budgetDB',true);
         entryId=DB.nextId(all,'id','BUD');
@@ -697,7 +699,7 @@
     const e=allEntries.find(x=>x.id===id);if(!e)return;
     payingDebtId=id;
     document.getElementById('dp-summary').textContent=`${e.category} — ${e.description} (${UI.peso(e.amount)})`;
-    populateSourceSelect('dp-source');
+    populateSourceSelect('dp-source', '— Select Source —');
     document.getElementById('dp-date').value=new Date().toISOString().split('T')[0];
     UI.openModal('debt-payment-modal');
   }
@@ -767,12 +769,21 @@
   // whatever that entry previously did to a cash source and removes the
   // now-stale transaction row(s), so a later re-save starts clean instead
   // of stacking on top of the old effect.
-  async function reverseLinkedCashTransactions(entryId) {
+  //
+  // onlyTypes restricts which linked transaction types get reversed --
+  // saveEntry() passes ['expense','income'] so editing an already-PAID
+  // debt's other fields (category, description, amount...) through the
+  // ordinary Edit Entry modal never touches its separate debt_payment
+  // transaction (that one is only ever created/undone by the Debt
+  // Payment flow). Omitted (as deleteEntry() does) it reverses every
+  // linked transaction, since deleting the entry should undo all of it.
+  async function reverseLinkedCashTransactions(entryId, onlyTypes) {
     const all = await DB.read('cashTransactionsDB', true);
-    const linked = all.filter(t=>t.related_entry_id===entryId);
+    const linked = all.filter(t=>t.related_entry_id===entryId && (!onlyTypes || onlyTypes.includes(t.type)));
     if (!linked.length) return;
     for (const t of linked) await adjustCashSourceBalance(t.source_id, reversalDelta(t));
-    await DB.write('cashTransactionsDB', all.filter(t=>t.related_entry_id!==entryId), 'Reverse linked transactions');
+    const linkedIds = new Set(linked.map(t=>t.id));
+    await DB.write('cashTransactionsDB', all.filter(t=>!linkedIds.has(t.id)), 'Reverse linked transactions');
   }
   // Fills any <select id="elId"> with the current Source Types -- shared
   // by every modal/filter that needs to pick one (Entry, Cash In/Out,
@@ -787,10 +798,10 @@
   }
   function populateAllSourceSelects() {
     populateSourceSelect('cash-tx-filter-source', 'All Sources');
-    populateSourceSelect('ci-source');
-    populateSourceSelect('co-source');
-    populateSourceSelect('ctf-from');
-    populateSourceSelect('ctf-to');
+    populateSourceSelect('ci-source', '— Select Source —');
+    populateSourceSelect('co-source', '— Select Source —');
+    populateSourceSelect('ctf-from', '— Select Source —');
+    populateSourceSelect('ctf-to', '— Select Source —');
   }
 
   async function loadCashMonitoring() {
@@ -874,7 +885,7 @@
   }
 
   function openCashInModal(){
-    populateSourceSelect('ci-source');
+    populateSourceSelect('ci-source', '— Select Source —');
     document.getElementById('ci-amount').value='';
     document.getElementById('ci-date').value=new Date().toISOString().split('T')[0];
     document.getElementById('ci-ref').value='';
@@ -897,7 +908,7 @@
   }
 
   function openCashOutModal(){
-    populateSourceSelect('co-source');
+    populateSourceSelect('co-source', '— Select Source —');
     document.getElementById('co-amount').value='';
     document.getElementById('co-date').value=new Date().toISOString().split('T')[0];
     document.getElementById('co-ref').value='';
@@ -920,8 +931,8 @@
   }
 
   function openCashTransferModal(){
-    populateSourceSelect('ctf-from');
-    populateSourceSelect('ctf-to');
+    populateSourceSelect('ctf-from', '— Select Source —');
+    populateSourceSelect('ctf-to', '— Select Source —');
     document.getElementById('ctf-amount').value='';
     document.getElementById('ctf-date').value=new Date().toISOString().split('T')[0];
     document.getElementById('ctf-ref').value='';
