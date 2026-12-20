@@ -678,14 +678,186 @@
       </div>
     </div>
 
-    <div class="tab-pane" id="tab-transferpump">
-      <div class="page-header-row" style="margin-bottom:16px"><div class="page-header"><h1>🔄 Transfer Pump</h1></div></div>
-      <div class="card"><div class="empty-state">
-        <div class="icon">🔄</div>
-        <h3>Transfer Pump Preventive Maintenance</h3>
-        <p>Configuration for this preventive type is coming soon.</p>
-      </div></div>
+    <!-- Transfer Pump: Dashboard -- simpler than Fire Pump's since there's
+         only one pump type (electric water transfer pump, no diesel/
+         jockey distinction), so no per-type breakdown chart is needed. -->
+    <div class="tab-pane" id="tab-tp-dashboard">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>🏠 Transfer Pump Dashboard</h1></div>
+      </div>
+      <div class="stats-grid" id="tp-dashboard-stats"></div>
+
+      <div class="page-header-row" style="margin-bottom:16px;margin-top:24px">
+        <div class="page-header"><h1 style="font-size:18px">📊 Status Overview</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="tp-dash-filter-client" onchange="onTpDashboardClientChange()"><option value="">All Clients</option></select>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date From</label>
+            <input type="date" id="tp-dash-filter-from" onchange="applyTpDashboardFilter()">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Date To</label>
+            <input type="date" id="tp-dash-filter-to" onchange="applyTpDashboardFilter()">
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="clearTpDashboardFilter()">✕ Clear</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px">Condition Breakdown</div>
+          <div id="tp-dash-chart-summary" style="font-size:12px;color:var(--text2);margin-bottom:12px"></div>
+          <canvas id="tp-dash-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Running Condition</div>
+          <canvas id="tp-dash-running-chart" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">⚠️ All Problem Pumps in Range</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Pump Tag</th><th>Running Condition</th><th>Condition</th><th>Remarks</th><th>Date Checked</th></tr></thead>
+            <tbody id="tp-dash-exceptions-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
+
+    <!-- Transfer Pump: Registry Units -->
+    <div class="tab-pane" id="tab-tp-units">
+      <div class="page-header-row" style="margin-bottom:16px" id="tp-unit-title-row">
+        <div class="page-header"><h1>📋 Registry Units</h1></div>
+      </div>
+      <div class="page-header-row" style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="tp-unit-filter-client" class="unit-filter-client-select" onchange="filterTpUnits()"><option value="">All Clients</option></select>
+          </div>
+          <button class="btn btn-ghost" style="height:37px;padding:0 20px" onclick="openTpGenerateModal()" data-perm="create">🔄 Generate Inspection</button>
+        </div>
+        <div style="display:flex;gap:8px" id="tp-unit-add-slot-actions">
+          <button class="btn btn-primary" style="height:37px;padding:0 20px" id="tp-unit-add-btn" onclick="openAddTpUnit()" data-perm="create">+ Add Unit</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Registered Pumps</span>
+          <div class="search-bar" style="max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="tp-unit-search" placeholder="Search pump tag, location..." oninput="filterTpUnits()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Pump Tag/Location</th><th>Rated Capacity (GPM)</th><th>Rated Pressure (PSI)</th><th>Problem Desc</th><th>Actions</th></tr></thead>
+            <tbody id="tp-unit-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transfer Pump: Inspection Log -->
+    <div class="tab-pane" id="tab-tp-log">
+      <div class="page-header-row" style="margin-bottom:16px" id="tp-log-title-row">
+        <div class="page-header"><h1>📝 Inspection Log</h1></div>
+      </div>
+
+      <div id="tp-batch-list-view">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Client</label>
+            <select id="tp-batch-filter-client" style="width:240px" onchange="filterTpBatchList()"><option value="">All Clients</option></select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Generated Inspections</span>
+            <div class="search-bar" style="max-width:260px">
+              <span>🔍</span>
+              <input type="text" id="tp-batch-list-search" placeholder="Search client, date..." oninput="filterTpBatchList()">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Client</th><th>Date From</th><th>Date To</th><th>Actions</th></tr></thead>
+              <tbody id="tp-batch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="tp-batch-detail-view" style="display:none">
+        <div class="page-header-row" style="margin-bottom:16px">
+          <button class="btn btn-ghost btn-sm" onclick="backToTpBatchList()">← Back to Inspection Log</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap" id="tp-add-slot-actions">
+            <button class="btn btn-ghost btn-sm" onclick="printTransferPump()">🖨 Print</button>
+            <button class="btn btn-ghost btn-sm" onclick="downloadTransferPump()">⬇ Download</button>
+            <button class="btn btn-success btn-sm" onclick="generateTpAccomplishmentReport()" data-perm="edit">📄 Generate Report</button>
+            <button class="btn btn-primary btn-sm" id="tp-add-item-btn" onclick="openAddTpItem()" data-perm="edit" style="display:none">+ Add</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="tp-batch-detail-title">Batch</span>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select id="tp-batch-detail-filter-status" onchange="filterTpBatchDetail()" style="width:160px">
+                <option value="">All Conditions</option>
+                <option value="exceptions">⚠️ Problem (not Good)</option>
+                <option value="good">Good</option>
+                <option value="for_repair">For Repair</option>
+                <option value="for_replacement">For Replacement</option>
+              </select>
+              <div class="search-bar" style="max-width:260px">
+                <span>🔍</span>
+                <input type="text" id="tp-batch-detail-search" placeholder="Search pump tag..." oninput="filterTpBatchDetail()">
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th class="sticky-col">Pump Tag</th><th>Date Check</th><th>Suction (psi)</th><th>Discharge (psi)</th><th>Amperage (A)</th><th>Running Condition</th><th>Condition</th><th>Remarks</th><th>Actions</th></tr></thead>
+              <tbody id="tp-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transfer Pump: Accomplishment Reports -->
+    <div class="tab-pane" id="tab-tp-report">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1>📄 Accomplishment Reports</h1></div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Client</label>
+          <select id="tp-report-filter-client" style="width:240px" onchange="filterTpReportList()"><option value="">All Clients</option></select>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Generated Reports</span>
+          <div class="search-bar" style="max-width:260px">
+            <span>🔍</span>
+            <input type="text" id="tp-report-list-search" placeholder="Search client, filename..." oninput="filterTpReportList()">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Client</th><th>Period</th><th>Filename</th><th>Generated</th><th>Actions</th></tr></thead>
+            <tbody id="tp-report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Fire Hose & Cabinet: Dashboard -- same cards+charts pattern as
          Fire Extinguisher's own dashboard. -->
     <div class="tab-pane" id="tab-fh-dashboard">
@@ -1558,6 +1730,132 @@
   </div>
 </div>
 
+<!-- Transfer Pump: Add/Edit Unit Modal -->
+<div class="modal-backdrop" id="tp-unit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="tp-unit-modal-title">+ Add Unit</span>
+      <button class="modal-close" onclick="UI.closeModal('tp-unit-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Client *</label><select id="tp-uf-client"></select></div>
+    <div class="form-group"><label>Pump Tag/Location *</label><input type="text" id="tp-uf-tag" placeholder="e.g. TP-1, Cistern Room"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Rated Capacity (GPM)</label><input type="number" id="tp-uf-capacity" step="0.1"></div>
+      <div class="form-group"><label>Rated Pressure (PSI)</label><input type="number" id="tp-uf-pressure" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Problem Description</label><input type="text" id="tp-uf-problem"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('tp-unit-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTpUnit()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transfer Pump: Generate Inspection Modal -->
+<div class="modal-backdrop" id="tp-generate-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔄 Generate Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('tp-generate-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">Every pump currently registered for this client will be added to a new inspection batch for the date range below.</p>
+    <div class="form-group"><label>Client *</label><select id="tp-gen-client"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Date From *</label><input type="date" id="tp-gen-from"></div>
+      <div class="form-group"><label>Date To *</label><input type="date" id="tp-gen-to"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('tp-generate-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTpGenerate()">Generate</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transfer Pump: Edit Inspection Entry Modal -->
+<div class="modal-backdrop" id="tp-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="tp-modal-title">✏️ Edit Inspection Entry</span>
+      <button class="modal-close" onclick="UI.closeModal('tp-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="tpf-date"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Suction Pressure (psi)</label><input type="number" id="tpf-suction" step="0.1"></div>
+      <div class="form-group"><label>Discharge Pressure (psi)</label><input type="number" id="tpf-discharge" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Motor Amperage (A)</label><input type="number" id="tpf-amperage" step="0.1"></div>
+    <div class="form-group"><label>Running Condition</label>
+      <select id="tpf-running">
+        <option value="good">Good</option>
+        <option value="noisy">Noisy</option>
+        <option value="vibrating">Vibrating</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Condition</label>
+      <select id="tpf-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="tpf-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('tp-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTransferPump()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transfer Pump: Add Item to Open Inspection -->
+<div class="modal-backdrop" id="add-tp-item-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">+ Add Item to This Inspection</span>
+      <button class="modal-close" onclick="UI.closeModal('add-tp-item-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">For a pump found during inspection that isn't registered yet. It will be added to Registry Units and to this inspection.</p>
+    <div class="form-group"><label>Pump Tag/Location *</label><input type="text" id="tpai-tag" placeholder="e.g. TP-1, Cistern Room"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Rated Capacity (GPM)</label><input type="number" id="tpai-capacity" step="0.1"></div>
+      <div class="form-group"><label>Rated Pressure (PSI)</label><input type="number" id="tpai-pressure" step="0.1"></div>
+    </div>
+    <div class="form-group"><label>Date Checked</label><input type="date" id="tpai-date"></div>
+    <div class="form-group"><label>Condition</label>
+      <select id="tpai-condition">
+        <option value="good">Good</option>
+        <option value="for_repair">For Repair</option>
+        <option value="for_replacement">For Replacement</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Remarks / Findings</label><input type="text" id="tpai-remarks"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('add-tp-item-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveAddTpItem()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transfer Pump: AI-generated Summary & Recommendation editor -->
+<div class="modal-backdrop" id="tp-ai-summary-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <span class="modal-title">🤖 Summary &amp; Recommendation</span>
+      <button class="modal-close" onclick="UI.closeModal('tp-ai-summary-modal')">✕</button>
+    </div>
+    <p style="color:var(--text2);font-size:12px;margin-bottom:14px">AI-drafted based on this inspection's results. Edit freely before saving -- this is what gets printed on the report.</p>
+    <div class="form-group">
+      <textarea id="tp-ai-summary-text" rows="10" style="width:100%;font-family:inherit;font-size:13px;padding:10px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg);color:var(--text)" placeholder="Walang laman pa. Pindutin ang Regenerate with AI para gumawa ng draft."></textarea>
+    </div>
+    <div class="modal-footer" style="justify-content:space-between">
+      <button class="btn btn-ghost" id="tp-ai-regenerate-btn" onclick="regenerateTpAiSummary()">🔄 Regenerate with AI</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="UI.closeModal('tp-ai-summary-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveTpAiSummary()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -1602,7 +1900,12 @@ const TABS = [
       { id:'tab-fp-log',       icon:'📝', label:'Inspection Log' },
       { id:'tab-fp-report',    icon:'📄', label:'Report' }
   ]},
-  { id:'tab-transferpump',  icon:'🔄', label:'Transfer Pump' },
+  { id:'tab-transferpump',  icon:'🔄', label:'Transfer Pump', children: [
+      { id:'tab-tp-dashboard', icon:'🏠', label:'Dashboard' },
+      { id:'tab-tp-units',     icon:'📋', label:'Registry Units' },
+      { id:'tab-tp-log',       icon:'📝', label:'Inspection Log' },
+      { id:'tab-tp-report',    icon:'📄', label:'Report' }
+  ]},
   { id:'tab-fire-hose',     icon:'🚿', label:'Fire Hose & Cabinet', children: [
       { id:'tab-fh-dashboard', icon:'🏠', label:'Dashboard' },
       { id:'tab-fh-units',     icon:'📋', label:'Registry Units' },
@@ -1662,6 +1965,16 @@ function switchTab(tabId, el) {
     });
   }
   if (tabId==='tab-fp-report') loadFpAccomplishmentReports();
+  if (tabId==='tab-tp-dashboard') loadTpDashboard();
+  if (tabId==='tab-tp-units') loadTransferPump();
+  if (tabId==='tab-tp-log') {
+    loadTpBatches().then(() => {
+      const savedBatchId = sessionStorage.getItem('preventive_tp_batch_id');
+      if (savedBatchId && allTpBatches.some(b => b.id === savedBatchId)) viewTpBatch(savedBatchId);
+      else backToTpBatchList();
+    });
+  }
+  if (tabId==='tab-tp-report') loadTpAccomplishmentReports();
   sessionStorage.setItem('preventive_last_tab', tabId);
 }
 UI.buildNavbar(user, 'Preventive Maintenance');
@@ -1704,6 +2017,15 @@ let currentFpBatch=null, currentFpBatchRows=[];
 let allFpAccomplishmentReports = [];
 let fpAiSummaryReportId = null;
 
+// ---- Transfer Pump state -- simpler than Fire Pump's: only one pump
+// type (electric water transfer pump), so no conditional fields. ----
+let allTransferPumpUnits=[], allTpBatches=[], tpFilteredRows=[];
+let tpDashChart=null, tpDashRunningChart=null;
+let editTpUnitId=null, editTransferPumpId=null;
+let currentTpBatch=null, currentTpBatchRows=[];
+let allTpAccomplishmentReports = [];
+let tpAiSummaryReportId = null;
+
 function clientName(id) { return allClients.find(c=>c.id===id)?.client_name || id; }
 
 function populateClientSelects() {
@@ -1731,6 +2053,11 @@ function populateClientSelects() {
   if (fpUnitFilterSel) { const cur = fpUnitFilterSel.value; fpUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; fpUnitFilterSel.value = cur; }
   const fpUnitModalSel = document.getElementById('fp-uf-client');
   if (fpUnitModalSel) fpUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
+
+  const tpUnitFilterSel = document.getElementById('tp-unit-filter-client');
+  if (tpUnitFilterSel) { const cur = tpUnitFilterSel.value; tpUnitFilterSel.innerHTML = '<option value="">All Clients</option>' + opts; tpUnitFilterSel.value = cur; }
+  const tpUnitModalSel = document.getElementById('tp-uf-client');
+  if (tpUnitModalSel) tpUnitModalSel.innerHTML = opts || '<option value="">No clients yet</option>';
 }
 
 // ---- Clients ----
@@ -2589,6 +2916,8 @@ function positionAddButton() {
   positionResponsiveButton('sm-unit-add-btn', 'sm-unit-title-row', 'sm-unit-add-slot-actions');
   positionResponsiveButton('fp-add-item-btn', 'fp-log-title-row', 'fp-add-slot-actions');
   positionResponsiveButton('fp-unit-add-btn', 'fp-unit-title-row', 'fp-unit-add-slot-actions');
+  positionResponsiveButton('tp-add-item-btn', 'tp-log-title-row', 'tp-add-slot-actions');
+  positionResponsiveButton('tp-unit-add-btn', 'tp-unit-title-row', 'tp-unit-add-slot-actions');
 }
 window.addEventListener('resize', positionAddButton);
 positionAddButton();
@@ -5842,6 +6171,885 @@ function deleteFpAccomplishmentReport(id) {
   UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
     UI.loading(true);
     try { await DB.remove('firePumpAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadFpAccomplishmentReports(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ====================================================================
+// Transfer Pump -- same Dashboard/Registry Units/Inspection Log/Report
+// shape as the others, but simpler than Fire Pump: only one pump type
+// (electric water transfer pump, no diesel/jockey distinction), so no
+// conditional fields and no per-type chart are needed.
+// ====================================================================
+const TP_CONDITION_OPTIONS = [['good','Good'], ['for_repair','For Repair'], ['for_replacement','For Replacement']];
+const TP_RUNNING_OPTIONS = [['good','Good'], ['noisy','Noisy'], ['vibrating','Vibrating']];
+const TP_EXCEPTION_CONDITIONS = ['for_repair','for_replacement'];
+function tpConditionLabel(v) { return (TP_CONDITION_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function tpRunningLabel(v) { return (TP_RUNNING_OPTIONS.find(([k])=>k===v)||[,v])[1] || '—'; }
+function tpConditionSelect(unitId, condition) {
+  const colorMap = { good:'success', for_repair:'warning', for_replacement:'danger' };
+  const color = colorMap[condition] || 'text2';
+  return `<select class="fe-status-select" style="color:var(--${color})" data-perm="edit" onchange="updateTpCondition('${unitId}', this.value)">
+    ${TP_CONDITION_OPTIONS.map(([v,l]) => `<option value="${v}"${condition===v?' selected':''}>${l}</option>`).join('')}
+  </select>`;
+}
+async function updateTpCondition(unitId, newCondition) {
+  if (!currentTpBatch) return;
+  UI.loading(true, 'Updating condition...');
+  try {
+    const dateChecked = new Date().toISOString().split('T')[0];
+    await DB.withPath('preventive/db/transferpump_reports', () => DB.update(currentTpBatch.filename, r=>r.unit_id===unitId, { condition: newCondition, date_checked: dateChecked }));
+    currentTpBatchRows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(currentTpBatch.filename, true));
+    UI.toast('Condition updated ✅','success');
+    filterTpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function tpUnitById(id) { return allTransferPumpUnits.find(u=>u.id===id); }
+
+// ---- Dashboard ----
+async function loadTpDashboard() {
+  UI.loading(true, 'Loading dashboard...');
+  try {
+    [allTransferPumpUnits, allTpBatches] = await Promise.all([
+      DB.read('transferPumpUnitsDB', true),
+      DB.read('transferPumpBatchesDB', true)
+    ]);
+    renderTpDashboard();
+    populateTpDashboardClientFilter();
+    await presetTpDashboardDates();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function renderTpDashboard() {
+  const clientsWithUnits = new Set(allTransferPumpUnits.map(u=>u.client_id)).size;
+  document.getElementById('tp-dashboard-stats').innerHTML = `
+    <div class="stat-card blue"><div class="stat-label">Registered Pumps</div><div class="stat-value">${allTransferPumpUnits.length}</div></div>
+    <div class="stat-card yellow"><div class="stat-label">Clients with Pumps</div><div class="stat-value">${clientsWithUnits}</div></div>
+    <div class="stat-card green"><div class="stat-label">Generated Inspections</div><div class="stat-value">${allTpBatches.length}</div></div>`;
+}
+function populateTpDashboardClientFilter() {
+  const sel = document.getElementById('tp-dash-filter-client');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = cur;
+}
+async function presetTpDashboardDates() {
+  const client = document.getElementById('tp-dash-filter-client').value;
+  const candidates = client ? allTpBatches.filter(b => b.client_id === client) : allTpBatches;
+  const batch = latestBatchOf(candidates);
+  document.getElementById('tp-dash-filter-from').value = batch ? batch.date_from : '';
+  document.getElementById('tp-dash-filter-to').value = batch ? batch.date_to : '';
+  await applyTpDashboardFilter();
+}
+function clearTpDashboardFilter() {
+  document.getElementById('tp-dash-filter-client').value = '';
+  presetTpDashboardDates();
+}
+function onTpDashboardClientChange() {
+  presetTpDashboardDates();
+}
+async function applyTpDashboardFilter() {
+  const client = document.getElementById('tp-dash-filter-client').value;
+  const from = document.getElementById('tp-dash-filter-from').value;
+  const to = document.getElementById('tp-dash-filter-to').value;
+
+  let candidates = allTpBatches;
+  if (client) candidates = candidates.filter(b => b.client_id === client);
+  if (from) candidates = candidates.filter(b => b.date_to >= from);
+  if (to) candidates = candidates.filter(b => b.date_from <= to);
+
+  const batch = latestBatchOf(candidates);
+
+  let rows = [];
+  if (batch) {
+    try {
+      rows = (await DB.withPath('preventive/db/transferpump_reports', () => DB.read(batch.filename, true)))
+        .map(r => ({ ...r, client_id: batch.client_id }));
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  }
+
+  renderTpDashboardChart(rows, batch, candidates.length);
+  renderTpDashboardRunningChart(rows);
+  renderTpDashboardExceptions(rows);
+}
+const TP_CONDITION_LABELS = ['Good','For Repair','For Replacement'];
+const TP_CONDITION_KEYS   = ['good','for_repair','for_replacement'];
+const TP_CONDITION_COLORS = ['#10b981','#f59e0b','#ef4444'];
+function destroyTpDashChart(chart) {
+  if (chart) chart.destroy();
+}
+function renderTpDashboardChart(rows, batch, matchCount) {
+  const counts = { good:0, for_repair:0, for_replacement:0 };
+  rows.forEach(r => { if (counts[r.condition] !== undefined) counts[r.condition]++; });
+  const problemCount = TP_EXCEPTION_CONDITIONS.reduce((sum,k) => sum + counts[k], 0);
+  const batchLabel = batch ? `${clientName(batch.client_id)}: ${UI.dateStr(batch.date_from)} – ${UI.dateStr(batch.date_to)}` : 'Walang batch na tumutugma';
+  const matchNote = matchCount > 1 ? ` (${matchCount} batch ang tumutugma, pinaka-huling isa ipinapakita)` : '';
+  document.getElementById('tp-dash-chart-summary').textContent =
+    `${batchLabel}${matchNote} — ${rows.length} record(s), ${problemCount} with problems, ${counts.good} good`;
+
+  const ctx = document.getElementById('tp-dash-chart');
+  destroyTpDashChart(tpDashChart);
+  if (typeof Chart === 'undefined') {
+    document.getElementById('tp-dash-chart-summary').textContent += ' (chart library unavailable)';
+    return;
+  }
+  if (!rows.length) return;
+  try {
+    tpDashChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: TP_CONDITION_LABELS,
+        datasets: [{ data: TP_CONDITION_KEYS.map(k => counts[k]), backgroundColor: TP_CONDITION_COLORS }]
+      },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12 } } } }
+    });
+  } catch (e) {
+    console.error('Chart render failed:', e);
+    UI.toast('Hindi na-render ang chart: ' + e.message, 'error');
+  }
+}
+function renderTpDashboardRunningChart(rows) {
+  destroyTpDashChart(tpDashRunningChart);
+  if (typeof Chart === 'undefined' || !rows.length) return;
+  const counts = { good:0, noisy:0, vibrating:0 };
+  rows.forEach(r => { if (counts[r.running_condition] !== undefined) counts[r.running_condition]++; });
+  const colors = { good:'#10b981', noisy:'#f59e0b', vibrating:'#ef4444' };
+  try {
+    tpDashRunningChart = new Chart(document.getElementById('tp-dash-running-chart'), {
+      type: 'doughnut',
+      data: { labels: TP_RUNNING_OPTIONS.map(([,l])=>l), datasets: [{ data: TP_RUNNING_OPTIONS.map(([k])=>counts[k]), backgroundColor: TP_RUNNING_OPTIONS.map(([k])=>colors[k]) }] },
+      options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+    });
+  } catch (e) { console.error('Running condition chart render failed:', e); }
+}
+function renderTpDashboardExceptions(rows) {
+  const exceptions = rows.filter(r => TP_EXCEPTION_CONDITIONS.includes(r.condition));
+  document.getElementById('tp-dash-exceptions-tbody').innerHTML = exceptions.map(r => `
+    <tr>
+      <td>${clientName(r.client_id)}</td>
+      <td class="mono">${r.pump_tag}</td>
+      <td>${tpRunningLabel(r.running_condition)}</td>
+      <td>${tpConditionLabel(r.condition)}</td>
+      <td>${r.remarks||'—'}</td>
+      <td>${r.date_checked||'—'}</td>
+    </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text3)">Walang problem pumps sa napiling range.</td></tr>';
+}
+
+async function loadTransferPump() {
+  UI.loading(true, 'Loading registered pumps...');
+  try {
+    allTransferPumpUnits = await DB.read('transferPumpUnitsDB', true);
+    filterTpUnits();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Units ----
+function filterTpUnits() {
+  const client = document.getElementById('tp-unit-filter-client').value;
+  const q = (document.getElementById('tp-unit-search').value || '').trim().toLowerCase();
+  let rows = allTransferPumpUnits;
+  if (client) rows = rows.filter(u => u.client_id === client);
+  if (q) {
+    rows = rows.filter(u => (u.pump_tag||'').toLowerCase().includes(q));
+  }
+  rows = rows.slice().sort((a,b) => (clientName(a.client_id)).localeCompare(clientName(b.client_id)) || (a.pump_tag||'').localeCompare(b.pump_tag||''));
+  renderTpUnits(rows);
+}
+function renderTpUnits(rows) {
+  document.getElementById('tp-unit-tbody').innerHTML = rows.map(u => `<tr>
+    <td>${clientName(u.client_id)}</td>
+    <td class="mono">${u.pump_tag}</td>
+    <td>${u.rated_capacity_gpm||'—'}</td>
+    <td>${u.rated_pressure_psi||'—'}</td>
+    <td>${u.problem_desc||'—'}</td>
+    <td>
+      <button class="btn btn-ghost btn-sm" onclick="editTpUnit('${u.id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTpUnit('${u.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--text3)">No pumps registered yet</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function openAddTpUnit() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  editTpUnitId = null;
+  document.getElementById('tp-uf-client').value = document.getElementById('tp-unit-filter-client').value || allClients[0].id;
+  document.getElementById('tp-uf-tag').value = '';
+  document.getElementById('tp-uf-capacity').value = '';
+  document.getElementById('tp-uf-pressure').value = '';
+  document.getElementById('tp-uf-problem').value = '';
+  document.getElementById('tp-unit-modal-title').textContent = '+ Add Unit';
+  UI.openModal('tp-unit-modal');
+}
+function editTpUnit(id) {
+  const u = tpUnitById(id); if (!u) return;
+  editTpUnitId = id;
+  document.getElementById('tp-uf-client').value = u.client_id;
+  document.getElementById('tp-uf-tag').value = u.pump_tag;
+  document.getElementById('tp-uf-capacity').value = u.rated_capacity_gpm || '';
+  document.getElementById('tp-uf-pressure').value = u.rated_pressure_psi || '';
+  document.getElementById('tp-uf-problem').value = u.problem_desc || '';
+  document.getElementById('tp-unit-modal-title').textContent = '✏️ Edit Unit';
+  UI.openModal('tp-unit-modal');
+}
+async function saveTpUnit() {
+  const client = document.getElementById('tp-uf-client').value;
+  const tag = document.getElementById('tp-uf-tag').value.trim();
+  if (!client || !tag) { UI.toast('Fill in the required fields','warning'); return; }
+  const data = {
+    client_id: client, pump_tag: tag,
+    rated_capacity_gpm: document.getElementById('tp-uf-capacity').value,
+    rated_pressure_psi: document.getElementById('tp-uf-pressure').value,
+    problem_desc: document.getElementById('tp-uf-problem').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    if (editTpUnitId) {
+      await DB.update('transferPumpUnitsDB', r=>r.id===editTpUnitId, data);
+      UI.toast('Updated ✅','success');
+    } else {
+      const all = await DB.read('transferPumpUnitsDB', true);
+      await DB.insert('transferPumpUnitsDB', { id: DB.nextId(all,'id','TPUNIT'), ...data, created_at: new Date().toISOString().split('T')[0] });
+      UI.toast('Added ✅','success');
+    }
+    UI.closeModal('tp-unit-modal');
+    await loadTransferPump();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteTpUnit(id) {
+  UI.confirm('Delete this pump? Its inspection history will stay on record but will no longer show pump tag/capacity details.', async () => {
+    UI.loading(true);
+    try { await DB.remove('transferPumpUnitsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadTransferPump(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Generate Inspection ----
+function openTpGenerateModal() {
+  if (!allClients.length) { UI.toast('Add a client first','warning'); return; }
+  const sel = document.getElementById('tp-gen-client');
+  sel.innerHTML = allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+  sel.value = document.getElementById('tp-unit-filter-client').value || allClients[0].id;
+  document.getElementById('tp-gen-from').value = '';
+  document.getElementById('tp-gen-to').value = '';
+  UI.openModal('tp-generate-modal');
+}
+async function saveTpGenerate() {
+  const clientId = document.getElementById('tp-gen-client').value;
+  const dateFrom = document.getElementById('tp-gen-from').value;
+  const dateTo = document.getElementById('tp-gen-to').value;
+  if (!clientId || !dateFrom || !dateTo) { UI.toast('Fill in the required fields','warning'); return; }
+  if (dateTo < dateFrom) { UI.toast('Date To must be on or after Date From','warning'); return; }
+  const units = allTransferPumpUnits.filter(u => u.client_id === clientId);
+  if (!units.length) { UI.toast('No pumps registered for this client yet','warning'); return; }
+  UI.loading(true, 'Generating...');
+  try {
+    const allBatches = await DB.read('transferPumpBatchesDB', true);
+    const dup = allBatches.find(b => b.client_id===clientId && b.date_from===dateFrom && b.date_to===dateTo);
+    if (dup) { UI.toast('A batch for this client and date range already exists','warning'); UI.loading(false); return; }
+    const filename = `${sanitizeFilename(clientName(clientId))}_TRANSFERPUMP_${dateFrom}_to_${dateTo}`;
+    const rows = units.map(u => ({
+      unit_id: u.id, pump_tag: u.pump_tag,
+      date_checked: '', suction_psi: '', discharge_psi: '', amperage: '', running_condition: 'good', condition: 'good', remarks: ''
+    }));
+    await DB.withPath('preventive/db/transferpump_reports', async () => {
+      await DB.read(filename, true);
+      await DB.write(filename, rows, `Generate Transfer Pump batch ${filename}`);
+    });
+    await DB.insert('transferPumpBatchesDB', {
+      id: DB.nextId(allBatches,'id','TPBATCH'), client_id: clientId, date_from: dateFrom, date_to: dateTo,
+      filename, created_by: user.username, created_at: new Date().toISOString().split('T')[0]
+    });
+    UI.toast(`Generated ✅ (${rows.length} pump${rows.length===1?'':'s'})`,'success');
+    UI.closeModal('tp-generate-modal');
+    sessionStorage.removeItem('preventive_tp_batch_id');
+    switchTab('tab-tp-log', document.querySelector('.nav-item[data-tab="tab-tp-log"]'));
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Inspection Log: list of generated batches ----
+async function loadTpBatches() {
+  UI.loading(true, 'Loading inspection batches...');
+  try {
+    allTpBatches = await DB.read('transferPumpBatchesDB', true);
+    const sel = document.getElementById('tp-batch-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterTpBatchList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterTpBatchList() {
+  const client = document.getElementById('tp-batch-filter-client').value;
+  const q = (document.getElementById('tp-batch-list-search').value || '').trim().toLowerCase();
+  let rows = allTpBatches;
+  if (client) rows = rows.filter(b => b.client_id === client);
+  if (q) {
+    rows = rows.filter(b =>
+      clientName(b.client_id).toLowerCase().includes(q) ||
+      (b.date_from||'').toLowerCase().includes(q) ||
+      (b.date_to||'').toLowerCase().includes(q) ||
+      UI.dateStr(b.date_from).toLowerCase().includes(q) ||
+      UI.dateStr(b.date_to).toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => (b.created_at||'').localeCompare(a.created_at||'') || (b.date_from||'').localeCompare(a.date_from||''));
+  renderTpBatchList(rows);
+}
+function renderTpBatchList(rows) {
+  document.getElementById('tp-batch-tbody').innerHTML = rows.map(b => `<tr>
+    <td>${clientName(b.client_id)}</td>
+    <td>${UI.dateStr(b.date_from)}</td>
+    <td>${UI.dateStr(b.date_to)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="viewTpBatch('${b.id}')" title="View">👁</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadTpBatch('${b.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTpBatch('${b.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No generated inspections yet — use "Generate Inspection" in Registry Units</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function deleteTpBatch(id) {
+  UI.confirm('Delete this generated inspection from the list? Its report file stays in the repository but will no longer appear here.', async () => {
+    UI.loading(true);
+    try { await DB.remove('transferPumpBatchesDB', r=>r.id===id); UI.toast('Deleted','success'); await loadTpBatches(); }
+    catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+// ---- Inspection Log: one batch's rows (view + edit) ----
+async function viewTpBatch(id) {
+  const batch = allTpBatches.find(b=>b.id===id); if (!batch) return;
+  currentTpBatch = batch;
+  UI.loading(true, 'Loading batch...');
+  try {
+    currentTpBatchRows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(batch.filename, true));
+    document.getElementById('tp-batch-detail-title').textContent = `${clientName(batch.client_id)} — ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}`;
+    document.getElementById('tp-batch-detail-search').value = '';
+    filterTpBatchDetail();
+    document.getElementById('tp-batch-list-view').style.display = 'none';
+    document.getElementById('tp-batch-detail-view').style.display = '';
+    document.getElementById('tp-add-item-btn').style.display = '';
+    sessionStorage.setItem('preventive_tp_batch_id', id);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function backToTpBatchList() {
+  currentTpBatch = null; currentTpBatchRows = [];
+  document.getElementById('tp-batch-detail-view').style.display = 'none';
+  document.getElementById('tp-batch-list-view').style.display = '';
+  document.getElementById('tp-add-item-btn').style.display = 'none';
+  sessionStorage.removeItem('preventive_tp_batch_id');
+}
+function filterTpBatchDetail() {
+  const condition = document.getElementById('tp-batch-detail-filter-status').value;
+  const q = (document.getElementById('tp-batch-detail-search').value || '').trim().toLowerCase();
+  let rows = currentTpBatchRows;
+  if (condition === 'exceptions') rows = rows.filter(r => TP_EXCEPTION_CONDITIONS.includes(r.condition));
+  else if (condition) rows = rows.filter(r => r.condition === condition);
+  if (q) {
+    rows = rows.filter(r =>
+      (r.pump_tag||'').toLowerCase().includes(q) ||
+      (r.remarks||'').toLowerCase().includes(q)
+    );
+  }
+  renderTpBatchDetail(rows);
+}
+function renderTpBatchDetail(rows) {
+  rows = rows || currentTpBatchRows;
+  tpFilteredRows = rows;
+  document.getElementById('tp-tbody').innerHTML = rows.map(r => `<tr>
+    <td class="mono sticky-col">${r.pump_tag}</td>
+    <td>${UI.dateStr(r.date_checked)}</td>
+    <td>${r.suction_psi||'—'}</td>
+    <td>${r.discharge_psi||'—'}</td>
+    <td>${r.amperage||'—'}</td>
+    <td>${tpRunningLabel(r.running_condition)}</td>
+    <td>${tpConditionSelect(r.unit_id, r.condition)}</td>
+    <td>${r.remarks||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="editTransferPump('${r.unit_id}')" data-perm="edit" title="Edit">✏️</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTransferPumpRow('${r.unit_id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="9" style="text-align:center;color:var(--text3)">No pumps found</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+function editTransferPump(unitId) {
+  const r = currentTpBatchRows.find(x=>x.unit_id===unitId); if (!r) return;
+  editTransferPumpId = unitId;
+  document.getElementById('tp-modal-title').textContent = `✏️ Edit Inspection Entry — ${r.pump_tag}`;
+  document.getElementById('tpf-date').value = r.date_checked || new Date().toISOString().split('T')[0];
+  document.getElementById('tpf-suction').value = r.suction_psi || '';
+  document.getElementById('tpf-discharge').value = r.discharge_psi || '';
+  document.getElementById('tpf-amperage').value = r.amperage || '';
+  document.getElementById('tpf-running').value = r.running_condition || 'good';
+  document.getElementById('tpf-condition').value = r.condition || 'good';
+  document.getElementById('tpf-remarks').value = r.remarks || '';
+  UI.openModal('tp-modal');
+}
+async function saveTransferPump() {
+  if (!currentTpBatch) return;
+  const data = {
+    date_checked: document.getElementById('tpf-date').value,
+    suction_psi: document.getElementById('tpf-suction').value,
+    discharge_psi: document.getElementById('tpf-discharge').value,
+    amperage: document.getElementById('tpf-amperage').value,
+    running_condition: document.getElementById('tpf-running').value,
+    condition: document.getElementById('tpf-condition').value,
+    remarks: document.getElementById('tpf-remarks').value.trim()
+  };
+  UI.loading(true,'Saving...');
+  try {
+    await DB.withPath('preventive/db/transferpump_reports', () => DB.update(currentTpBatch.filename, r=>r.unit_id===editTransferPumpId, data));
+    currentTpBatchRows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(currentTpBatch.filename, true));
+    await DB.update('transferPumpUnitsDB', r=>r.id===editTransferPumpId, { problem_desc: data.remarks });
+    allTransferPumpUnits = await DB.read('transferPumpUnitsDB', true);
+    UI.toast('Updated ✅','success');
+    UI.closeModal('tp-modal');
+    filterTpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteTransferPumpRow(unitId) {
+  if (!currentTpBatch) return;
+  UI.confirm('Delete this pump? It will be removed from this inspection and from Registry Units, so it won\'t appear in future generated inspections either.', async () => {
+    UI.loading(true);
+    try {
+      await DB.withPath('preventive/db/transferpump_reports', () => DB.remove(currentTpBatch.filename, r=>r.unit_id===unitId));
+      await DB.remove('transferPumpUnitsDB', r=>r.id===unitId);
+      currentTpBatchRows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(currentTpBatch.filename, true));
+      allTransferPumpUnits = await DB.read('transferPumpUnitsDB', true);
+      UI.toast('Deleted','success');
+      filterTpBatchDetail();
+    } catch(e) { UI.toast('Error: '+e.message,'error'); }
+    UI.loading(false);
+  });
+}
+
+function openAddTpItem() {
+  if (!currentTpBatch) return;
+  document.getElementById('tpai-tag').value = '';
+  document.getElementById('tpai-capacity').value = '';
+  document.getElementById('tpai-pressure').value = '';
+  document.getElementById('tpai-date').value = '';
+  document.getElementById('tpai-condition').value = 'good';
+  document.getElementById('tpai-remarks').value = '';
+  UI.openModal('add-tp-item-modal');
+}
+async function saveAddTpItem() {
+  if (!currentTpBatch) return;
+  const tag = document.getElementById('tpai-tag').value.trim();
+  if (!tag) { UI.toast('Fill in the required fields','warning'); return; }
+  UI.loading(true,'Adding...');
+  try {
+    const allUnits = await DB.read('transferPumpUnitsDB', true);
+    const newUnit = {
+      id: DB.nextId(allUnits,'id','TPUNIT'), client_id: currentTpBatch.client_id,
+      pump_tag: tag,
+      rated_capacity_gpm: document.getElementById('tpai-capacity').value,
+      rated_pressure_psi: document.getElementById('tpai-pressure').value,
+      problem_desc: document.getElementById('tpai-remarks').value.trim(),
+      created_at: new Date().toISOString().split('T')[0]
+    };
+    await DB.insert('transferPumpUnitsDB', newUnit);
+    allTransferPumpUnits = [...allUnits, newUnit];
+    await DB.withPath('preventive/db/transferpump_reports', () => DB.insert(currentTpBatch.filename, {
+      unit_id: newUnit.id, pump_tag: tag,
+      date_checked: document.getElementById('tpai-date').value,
+      suction_psi: '', discharge_psi: '', amperage: '', running_condition: 'good',
+      condition: document.getElementById('tpai-condition').value,
+      remarks: document.getElementById('tpai-remarks').value.trim()
+    }));
+    currentTpBatchRows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(currentTpBatch.filename, true));
+    UI.toast('Added ✅','success');
+    UI.closeModal('add-tp-item-modal');
+    filterTpBatchDetail();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- AI-generated Summary & Recommendation (same pattern as Seismic/Fire Pump) ----
+function tpSummaryPath(filename) { return `preventive/db/transferpump_reports/${filename}.summary.txt`; }
+async function readTpSummaryFile(filename) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${tpSummaryPath(filename)}?ref=${branch}`;
+  const res = await fetch(url, { headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3.raw' }, cache: 'no-store' });
+  if (!res.ok) return '';
+  return (await res.text()).trim();
+}
+async function writeTpSummaryFile(filename, text) {
+  const { owner, repo, branch, token } = GITHUB_CONFIG;
+  const path = tpSummaryPath(filename);
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  const headers = { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json', 'Content-Type': 'application/json' };
+  let sha;
+  const existing = await fetch(`${url}?ref=${branch}`, { headers });
+  if (existing.ok) sha = (await existing.json()).sha;
+  const body = { message: `Update transfer pump report summary for ${filename}`, content: btoa(unescape(encodeURIComponent(text))), branch };
+  if (sha) body.sha = sha;
+  const res = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `Save error ${res.status}`);
+  }
+}
+const TP_AI_SYSTEM_PROMPT = `Ikaw ay isang inspection engineer na sumusulat ng maikling summary paragraph at recommendation para sa isang Transfer Pump Preventive Maintenance accomplishment report. Sumulat ka base LAMANG sa ibinigay na inspection data -- huwag mag-imbento ng detalye. Sumulat ng 1 hanggang 2 maikling paragraph: una, buod ng kalagayan ng mga transfer pump na na-inspect, kasama ang running condition at mahahalagang findings kung may problema; pangalawa, malinaw na rekomendasyon. Plain text lang ang isusulat mo, walang markdown, walang bullet points, propesyonal ang tono, Ingles o Taglish.`;
+function buildTpAiUserPrompt(batch, rows) {
+  const lines = rows.map(r => `- ${r.pump_tag}: Suction ${r.suction_psi||'N/A'} psi, Discharge ${r.discharge_psi||'N/A'} psi, Amperage ${r.amperage||'N/A'}A, Running = ${tpRunningLabel(r.running_condition)}, Condition = ${tpConditionLabel(r.condition)}${r.remarks?`, Remarks: ${r.remarks}`:''}`);
+  return `Client: ${clientName(batch.client_id)}\nInspection period: ${UI.dateStr(batch.date_from)} to ${UI.dateStr(batch.date_to)}\n\nPer-pump results:\n${lines.join('\n')}`;
+}
+async function tryGenerateTpAiDraft(report) {
+  try {
+    const data = await getTpBatchAndRowsForReport(report.id);
+    if (!data) return '';
+    if (typeof AIAssistant === 'undefined' || !AIAssistant.askAI) {
+      UI.toast('AI assistant is not available on this page (check js/config-ai.js)','warning');
+      return '';
+    }
+    return await AIAssistant.askAI(TP_AI_SYSTEM_PROMPT, buildTpAiUserPrompt(data.batch, data.rows));
+  } catch(e) {
+    UI.toast('Hindi na-generate ang AI draft: '+e.message,'warning');
+    return '';
+  }
+}
+async function openTpAiSummaryModal(reportId, autoGenerateIfEmpty) {
+  tpAiSummaryReportId = reportId;
+  const report = allTpAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return; }
+  document.getElementById('tp-ai-summary-text').value = '';
+  UI.openModal('tp-ai-summary-modal');
+  UI.loading(true, 'Loading summary...');
+  try {
+    let text = await readTpSummaryFile(report.filename);
+    if (!text && autoGenerateIfEmpty) {
+      UI.loading(true, 'Generating AI draft...');
+      text = await tryGenerateTpAiDraft(report);
+    }
+    document.getElementById('tp-ai-summary-text').value = text || '';
+  } catch(e) {
+    UI.toast('Error loading summary: '+e.message,'error');
+  }
+  UI.loading(false);
+}
+async function regenerateTpAiSummary() {
+  const report = allTpAccomplishmentReports.find(r => r.id === tpAiSummaryReportId);
+  if (!report) return;
+  const btn = document.getElementById('tp-ai-regenerate-btn');
+  btn.disabled = true; btn.textContent = '🤖 Generating...';
+  try {
+    const text = await tryGenerateTpAiDraft(report);
+    if (text) document.getElementById('tp-ai-summary-text').value = text;
+  } finally {
+    btn.disabled = false; btn.textContent = '🔄 Regenerate with AI';
+  }
+}
+async function saveTpAiSummary() {
+  const report = allTpAccomplishmentReports.find(r => r.id === tpAiSummaryReportId);
+  if (!report) return;
+  const text = document.getElementById('tp-ai-summary-text').value;
+  UI.loading(true, 'Saving...');
+  try {
+    await writeTpSummaryFile(report.filename, text);
+    UI.toast('Saved ✅','success');
+    UI.closeModal('tp-ai-summary-modal');
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function getTpSummaryForBatch(batchId) {
+  if (!allTpAccomplishmentReports.length) allTpAccomplishmentReports = await DB.read('transferPumpAccomplishmentReportsDB', true);
+  const report = allTpAccomplishmentReports.find(r => r.batch_id === batchId);
+  if (!report) return '';
+  return await readTpSummaryFile(report.filename).catch(() => '');
+}
+
+// ---- Report generation (Word-compatible HTML) ----
+const TP_PRINT_CONDITION_COLOR = { good: '#2e7d32', for_repair: '#e8a33d', for_replacement: '#c62828' };
+function tpConditionBadgeHtml(condition) {
+  const bg = TP_PRINT_CONDITION_COLOR[condition] || '#9e9e9e';
+  return `<span style="display:inline-block;padding:2px 10px;border-radius:4px;background:${bg};color:#fff;font-weight:600;font-size:10px">${tpConditionLabel(condition)}</span>`;
+}
+function tpReportTableRows(rows, remarksLabel) {
+  return `<table style="margin-bottom:24px">
+  <tbody>
+  <tr class="fe-report-head"><td>Pump Tag</td><td>Date Checked</td><td>Suction (psi)</td><td>Discharge (psi)</td><td>Amperage (A)</td><td>Running</td><td>Condition</td><td>${remarksLabel}</td></tr>
+  ${rows.map(r=>`<tr><td>${r.pump_tag}</td><td>${UI.dateStr(r.date_checked)}</td><td>${r.suction_psi||''}</td><td>${r.discharge_psi||''}</td><td>${r.amperage||''}</td><td>${tpRunningLabel(r.running_condition)}</td><td style="text-align:center">${tpConditionBadgeHtml(r.condition)}</td><td>${r.remarks||''}</td></tr>`).join('')}
+  </tbody>
+  </table>`;
+}
+async function buildTransferPumpCoverPageHtml(batch, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo   = globalConfigValue(cfg, 'logo');
+  const companyName   = globalConfigValue(cfg, 'company_name');
+  const companyAddr   = globalConfigValue(cfg, 'address');
+  const companyPhones = [globalConfigValue(cfg, 'contact_number'), globalConfigValue(cfg, 'telephone')].filter(Boolean).join(' / ');
+  const monthNum = parseInt((batch.date_from || '').slice(5, 7), 10);
+  const year = (batch.date_from || '').slice(0, 4);
+  const cp = allClientPreventives.find(cp => cp.client_id === batch.client_id && cp.preventive_type === 'transfer_pump');
+  const frequency = cp?.frequency ? cp.frequency.toUpperCase() : '';
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const photoUrl = client?.photo ? siteUrl('preventive/' + client.photo) : '';
+  const logoBox  = 'width="193" height="73" style="width:2.01in;height:0.76in;object-fit:contain;margin-bottom:8px"';
+  const photoBox = 'width="263" height="400" style="width:2.74in;height:4.17in;object-fit:cover;border-radius:6px;margin-bottom:16px"';
+  return `
+  <div class="fe-cover" style="text-align:center;padding-top:30px">
+    ${logoUrl ? `<img src="${logoUrl}" ${logoBox}><br>` : ''}
+    ${companyName ? `<div style="font-weight:700;font-size:13px">${companyName}</div>` : ''}
+    ${companyAddr ? `<div style="font-size:11px;margin-top:2px">${companyAddr}</div>` : ''}
+    ${companyPhones ? `<div style="font-size:11px">Tel no: ${companyPhones}</div>` : ''}
+    <div style="color:#d32f2f;font-weight:700;font-size:22px;letter-spacing:.5px;margin:36px 0 8px">PREVENTIVE MAINTENANCE</div>
+    <div style="font-size:14px;margin-bottom:28px">Inspection Report of transfer pumps</div>
+    ${frequency ? `<div style="font-weight:700;font-size:14px">${frequency}</div>` : ''}
+    <div style="font-size:13px;margin-bottom:28px">${MONTH_NAMES[monthNum] || ''} ${year}</div>
+    ${photoUrl ? `<img src="${photoUrl}" ${photoBox}><br>` : ''}
+    <div style="font-weight:700;font-size:16px;text-transform:uppercase">${client ? client.client_name : ''}</div>
+    ${client?.address ? `<div style="font-size:12px;color:#555;margin-top:4px">${client.address}</div>` : ''}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+function tpConditionTableHtml(rows) {
+  const bodyRows = TP_CONDITION_KEYS.map((key,i) => {
+    const count = rows.filter(r => r.condition === key).length;
+    return `<tr><td>${TP_CONDITION_LABELS[i]}</td><td style="text-align:center">${count}</td></tr>`;
+  }).join('');
+  return `
+  <table>
+    <tbody>
+    <tr><td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Condition</td><td style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center">Count</td></tr>
+    ${bodyRows}
+    <tr style="font-weight:700;background:#f1f5f9"><td>Total</td><td style="text-align:center">${rows.length}</td></tr>
+    </tbody>
+  </table>`;
+}
+async function buildTransferPumpDashboardPageHtml(batch, rows, cfg) {
+  if (!batch) return '';
+  const client = allClients.find(c => c.id === batch.client_id);
+  const companyLogo = globalConfigValue(cfg, 'logo');
+  const companyAddr = globalConfigValue(cfg, 'address');
+  const logoUrl = companyLogo ? siteUrl(companyLogo) : '';
+  const logoHtml = logoUrl
+    ? `<img src="${logoUrl}" width="115" height="43" style="width:1.2in;height:0.45in;object-fit:contain">`
+    : '';
+  return `
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+    <div>
+      ${logoHtml}
+      ${companyAddr ? `<div style="font-size:11px;margin-top:4px">Address: ${companyAddr}</div>` : ''}
+      ${client ? `<div style="font-size:11px">Client: ${client.client_name}</div>` : ''}
+    </div>
+    <div style="font-size:18px;font-weight:700;text-align:center">Dashboard</div>
+    <div style="text-align:right;font-size:11px;color:#64748b">
+      Date start: ${UI.dateStr(batch.date_from)}<br>Date Finished: ${UI.dateStr(batch.date_to)}
+    </div>
+  </div>
+  <div class="fe-dash-compact">
+  ${tpConditionTableHtml(rows)}
+  </div>
+  <br clear="all" style="mso-special-character:line-break;page-break-before:always">`;
+}
+async function buildTransferPumpReportHtml(batch, rows, summaryText) {
+  batch = batch || currentTpBatch;
+  rows = rows || tpFilteredRows || [];
+  const client   = batch ? clientName(batch.client_id) : '';
+  const monthNum = batch ? parseInt((batch.date_from||'').slice(5,7), 10) : null;
+  const year     = batch ? (batch.date_from||'').slice(0,4) : '';
+  const good      = rows.filter(r => r.condition === 'good');
+  const exceptions = rows.filter(r => r.condition !== 'good');
+  const cfg = await readGlobalConfig().catch(() => []);
+  const coverPage = await buildTransferPumpCoverPageHtml(batch, cfg);
+  const dashboardPage = await buildTransferPumpDashboardPageHtml(batch, rows, cfg);
+  const dateRangeHtml = `
+  <p style="text-align:right;font-size:11px;color:#64748b;margin-bottom:16px">
+    Date Start: ${UI.dateStr(batch?.date_from)}<br>Date Finished: ${UI.dateStr(batch?.date_to)}
+  </p>`;
+  const exceptionsSection = exceptions.length ? `
+  ${dateRangeHtml}
+  <div style="background:#6b1e1e;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:12px;letter-spacing:.5px">Pumps For Repair or Replacement</div>
+  ${tpReportTableRows(exceptions, 'Remarks')}` : '';
+  const pageBreakHtml = '<br clear="all" style="mso-special-character:line-break;page-break-before:always">';
+  const goodSection = good.length ? `
+  ${exceptions.length ? pageBreakHtml : ''}
+  ${dateRangeHtml}
+  <div style="background:#d32f2f;color:#fff;font-weight:700;text-align:center;padding:8px;margin-bottom:10px;letter-spacing:.5px">ALL GOOD TRANSFER PUMP RECORD SHEET</div>
+  <p style="text-align:center;font-weight:700;margin-bottom:2px">Preventive Maintenance of ${MONTH_NAMES[monthNum]||''} ${year}</p>
+  <p style="text-align:center;font-weight:700;color:#b8860b;margin-bottom:12px">${client}</p>
+  ${tpReportTableRows(good, 'Remarks')}` : '';
+  const summarySection = summaryText ? `${pageBreakHtml}${smSummarySectionHtml(summaryText)}` : '';
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Transfer Pump Report</title>
+  <style>
+    @page Section1{size:8.5in 11in;margin:1.0in 0.5in 1.0in 0.8in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0}
+    div.Section1{page:Section1}
+    body{font-family:Arial,sans-serif;padding:0;color:#1e293b;margin:0}
+    p{margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    td{border:1px solid #cbd5e1;padding:4px 8px;text-align:left;vertical-align:middle;margin:0;mso-margin-top-alt:0;mso-margin-bottom-alt:0;line-height:1.2;mso-line-height-rule:exactly}
+    .fe-report-head td{background:#6b1e1e;color:#fff;font-weight:700;text-align:center}
+    tbody tr:nth-child(even){background:#f5f5f5}
+    .fe-dash-compact table{font-size:9px}
+    .fe-dash-compact td{padding:2px 4px}
+  </style></head><body>
+  <div class="Section1">
+  ${coverPage}
+  ${dashboardPage}
+  ${exceptionsSection}
+  ${goodSection}
+  ${summarySection}
+  <p style="font-size:10px;color:#94a3b8;margin-top:16px">Generated: ${new Date().toLocaleString('en-PH')}</p>
+  </div>
+  </body></html>`;
+}
+async function printTpReportHtml(batch, rows, summaryText) {
+  if (!rows.length) { UI.toast('No records to print','warning'); return; }
+  const win = window.open('', '_blank');
+  win.document.write(await buildTransferPumpReportHtml(batch, rows, summaryText));
+  win.document.close();
+  setTimeout(() => { win.focus(); win.print(); }, 300);
+}
+async function printTransferPump() {
+  const summaryText = currentTpBatch ? await getTpSummaryForBatch(currentTpBatch.id).catch(() => '') : '';
+  await printTpReportHtml(currentTpBatch, tpFilteredRows, summaryText);
+}
+async function downloadTpReport(batch, rows, filenameOverride, summaryText) {
+  if (!rows.length) { UI.toast('No records to download','warning'); return; }
+  const blob = new Blob(['﻿', await buildTransferPumpReportHtml(batch, rows, summaryText)], { type: 'application/msword' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${filenameOverride || (batch ? batch.filename : 'Transfer_Pump_Report_' + new Date().toISOString().split('T')[0])}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+async function downloadTransferPump() {
+  const summaryText = currentTpBatch ? await getTpSummaryForBatch(currentTpBatch.id).catch(() => '') : '';
+  await downloadTpReport(currentTpBatch, tpFilteredRows, undefined, summaryText);
+}
+async function downloadTpBatch(id) {
+  const batch = allTpBatches.find(b=>b.id===id); if (!batch) return;
+  UI.loading(true, 'Preparing download...');
+  try {
+    const rows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(batch.filename, true));
+    const summaryText = await getTpSummaryForBatch(batch.id).catch(() => '');
+    await downloadTpReport(batch, rows, undefined, summaryText);
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+
+// ---- Accomplishment Reports ----
+async function generateTpAccomplishmentReport() {
+  if (!currentTpBatch) return;
+  if (!currentTpBatchRows.length) { UI.toast('No records in this batch to generate a report from','warning'); return; }
+  UI.loading(true, 'Generating report...');
+  let report;
+  try {
+    const all = await DB.read('transferPumpAccomplishmentReportsDB', true);
+    report = all.find(r => r.batch_id === currentTpBatch.id);
+    if (report) {
+      allTpAccomplishmentReports = all;
+      UI.toast(`Already generated (${report.filename}.doc) — see the Report tab`,'info', 4000);
+    } else {
+      const year  = currentTpBatch.date_from.slice(0,4);
+      const month = currentTpBatch.date_from.slice(5,7);
+      report = {
+        id: DB.nextId(all, 'id', 'TPRPT'),
+        batch_id: currentTpBatch.id, client_id: currentTpBatch.client_id,
+        year, month,
+        filename: `${year}-${month}-${slugify(clientName(currentTpBatch.client_id))}-transferpump-report`,
+        created_by: user.username,
+        created_at: new Date().toISOString().split('T')[0]
+      };
+      await DB.insert('transferPumpAccomplishmentReportsDB', report);
+      allTpAccomplishmentReports = [...all, report];
+      UI.toast('Report generated ✅ — see the Report tab','success');
+    }
+  } catch(e) { UI.loading(false); UI.toast('Error: '+e.message,'error'); return; }
+  UI.loading(false);
+  await openTpAiSummaryModal(report.id, true);
+}
+async function loadTpAccomplishmentReports() {
+  UI.loading(true, 'Loading reports...');
+  try {
+    allTpAccomplishmentReports = await DB.read('transferPumpAccomplishmentReportsDB', true);
+    const sel = document.getElementById('tp-report-filter-client');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">All Clients</option>' + allClients.map(c => `<option value="${c.id}">${c.client_name}</option>`).join('');
+    sel.value = cur;
+    filterTpReportList();
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function filterTpReportList() {
+  const client = document.getElementById('tp-report-filter-client').value;
+  const q = (document.getElementById('tp-report-list-search').value || '').trim().toLowerCase();
+  let rows = allTpAccomplishmentReports;
+  if (client) rows = rows.filter(r => r.client_id === client);
+  if (q) {
+    rows = rows.filter(r =>
+      clientName(r.client_id).toLowerCase().includes(q) ||
+      (r.filename||'').toLowerCase().includes(q)
+    );
+  }
+  rows = rows.slice().sort((a,b) => `${b.year}${b.month}`.localeCompare(`${a.year}${a.month}`) || (b.created_at||'').localeCompare(a.created_at||''));
+  renderTpReportList(rows);
+}
+function renderTpReportList(rows) {
+  document.getElementById('tp-report-tbody').innerHTML = rows.map(r => `<tr>
+    <td>${clientName(r.client_id)}</td>
+    <td>${MONTH_NAMES[parseInt(r.month,10)] || r.month} ${r.year}</td>
+    <td class="mono">${r.filename}.doc</td>
+    <td>${UI.dateStr(r.created_at)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="openTpAiSummaryModal('${r.id}', false)" data-perm="edit" title="Edit Summary &amp; Recommendation">🤖</button>
+      <button class="btn btn-ghost btn-sm" onclick="printTpAccomplishmentReport('${r.id}')" title="Print">🖨</button>
+      <button class="btn btn-ghost btn-sm" onclick="downloadTpAccomplishmentReport('${r.id}')" title="Download">⬇</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteTpAccomplishmentReport('${r.id}')" data-perm="delete" title="Delete">🗑</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No generated reports yet — use "Generate Report" in Inspection Log</td></tr>';
+  Auth.applyUIPermissions(user, 'preventive');
+}
+async function getTpBatchAndRowsForReport(reportId) {
+  const report = allTpAccomplishmentReports.find(r => r.id === reportId);
+  if (!report) { UI.toast('Report not found','error'); return null; }
+  if (!allTpBatches.length) allTpBatches = await DB.read('transferPumpBatchesDB', true);
+  const batch = allTpBatches.find(b => b.id === report.batch_id);
+  if (!batch) { UI.toast('The underlying inspection batch for this report no longer exists','error'); return null; }
+  const rows = await DB.withPath('preventive/db/transferpump_reports', () => DB.read(batch.filename, true));
+  return { batch, rows, report };
+}
+async function printTpAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing report...');
+  try {
+    const data = await getTpBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readTpSummaryFile(data.report.filename).catch(() => '');
+      await printTpReportHtml(data.batch, data.rows, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+async function downloadTpAccomplishmentReport(reportId) {
+  UI.loading(true, 'Preparing download...');
+  try {
+    const data = await getTpBatchAndRowsForReport(reportId);
+    if (data) {
+      const summaryText = await readTpSummaryFile(data.report.filename).catch(() => '');
+      await downloadTpReport(data.batch, data.rows, data.report.filename, summaryText);
+    }
+  } catch(e) { UI.toast('Error: '+e.message,'error'); }
+  UI.loading(false);
+}
+function deleteTpAccomplishmentReport(id) {
+  UI.confirm('Delete this generated report record? The underlying inspection batch data is not affected.', async () => {
+    UI.loading(true);
+    try { await DB.remove('transferPumpAccomplishmentReportsDB', r=>r.id===id); UI.toast('Deleted','success'); await loadTpAccomplishmentReports(); }
     catch(e) { UI.toast('Error: '+e.message,'error'); }
     UI.loading(false);
   });
