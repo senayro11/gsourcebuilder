@@ -587,12 +587,24 @@
     const type = document.getElementById('ef-type').value;
     categoryOptions = [...new Set(allEntries.filter(e=>e.type===type).map(e=>e.category).filter(Boolean))].sort();
   }
+  // Collapses casing and extra whitespace for comparison only (never for
+  // display/storage) so "pay roll", "Pay Roll" and "payroll" are all
+  // recognized as the same category instead of silently splitting into
+  // near-duplicates.
+  function normCategory(s){ return (s||'').trim().toLowerCase().replace(/\s+/g,' '); }
+  function escCategoryJs(s){ return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
   function filterCategorySuggestions(){
-    const q = document.getElementById('ef-cat').value.trim().toLowerCase();
-    const matches = q ? categoryOptions.filter(c=>c.toLowerCase().includes(q)) : categoryOptions;
+    const raw = document.getElementById('ef-cat').value;
+    const q = normCategory(raw);
+    const matches = q ? categoryOptions.filter(c=>normCategory(c).includes(q)) : categoryOptions;
+    const exactMatch = categoryOptions.some(c=>normCategory(c)===q);
+    let html = matches.map(c=>`<div class="category-dropdown-item" onmousedown="selectCategorySuggestion('${escCategoryJs(c)}')">${c}</div>`).join('');
+    if (raw.trim() && !exactMatch) {
+      html += `<div class="category-dropdown-item category-dropdown-add" onmousedown="selectCategorySuggestion('${escCategoryJs(raw.trim())}')">+ Add "${raw.trim()}" as new category</div>`;
+    }
     const dd = document.getElementById('ef-cat-dropdown');
-    if (!matches.length) { dd.style.display='none'; dd.innerHTML=''; return; }
-    dd.innerHTML = matches.map(c=>`<div class="category-dropdown-item" onmousedown="selectCategorySuggestion('${c.replace(/'/g,"\\'")}')">${c}</div>`).join('');
+    if (!html) { dd.style.display='none'; dd.innerHTML=''; return; }
+    dd.innerHTML = html;
     dd.style.display='';
   }
   function selectCategorySuggestion(cat){
