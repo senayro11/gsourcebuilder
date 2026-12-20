@@ -1,1 +1,2 @@
 id|name|balance|low_balance_threshold|created_at
+CSRC001|Gcash|5000|1000|2026-12-20
