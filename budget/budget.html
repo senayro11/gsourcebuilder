@@ -51,6 +51,7 @@
     <div class="tab-pane active" id="tab-overview">
       <div class="stats-grid" id="budget-stats"></div>
       <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">📊 Overview</h1></div>
         <div style="display:flex;gap:8px">
           <input type="month" id="ov-month" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)" onchange="loadOverview()">
         </div>
@@ -106,6 +107,7 @@
     <!-- Expenses -->
     <div class="tab-pane" id="tab-expenses">
       <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="exp-search" placeholder="Search..." oninput="filterExpenses()">
@@ -126,6 +128,7 @@
     <!-- Income -->
     <div class="tab-pane" id="tab-income">
       <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">📈 Income</h1></div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="inc-search" placeholder="Search..." oninput="filterIncome()">
@@ -146,6 +149,7 @@
     <!-- Debts/Payables -->
     <div class="tab-pane" id="tab-debts">
       <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">📝 Debts/Payables</h1></div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="debt-search" placeholder="Search..." oninput="filterDebts()">
