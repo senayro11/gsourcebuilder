@@ -554,3 +554,15 @@ input::placeholder { color: var(--text3); }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* ---- Category combobox (Add/Edit Entry) -- a custom dropdown instead of
+   a native <datalist>, which mobile Chrome doesn't reliably show
+   suggestions for. ---- */
+.category-dropdown {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 50;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--radius); margin-top: 4px; max-height: 180px;
+  overflow-y: auto; box-shadow: var(--shadow);
+}
+.category-dropdown-item { padding: 10px 12px; cursor: pointer; font-size: 14px; }
+.category-dropdown-item:hover, .category-dropdown-item.active { background: var(--border); }

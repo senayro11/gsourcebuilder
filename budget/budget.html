@@ -227,9 +227,10 @@
       <div class="form-group"><label>Date *</label><input type="date" id="ef-date"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Category *</label>
-        <input type="text" id="ef-cat" list="ef-cat-list" placeholder="Type to search or add a new category...">
-        <datalist id="ef-cat-list"></datalist>
+      <div class="form-group" style="position:relative">
+        <label>Category *</label>
+        <input type="text" id="ef-cat" placeholder="Type to search or add a new category..." autocomplete="off" oninput="filterCategorySuggestions()" onfocus="filterCategorySuggestions()">
+        <div id="ef-cat-dropdown" class="category-dropdown" style="display:none"></div>
       </div>
       <div class="form-group"><label>Amount (₱) *</label><input type="number" id="ef-amount" step="0.01"></div>
     </div>
@@ -578,13 +579,36 @@
   // Category stays a free-text field (typing a brand-new value is how a
   // category gets "added" -- there's no separate categories list to
   // manage) but suggests previously-used ones for the current Type via a
-  // native <datalist>, which also gives the browser's own type-to-filter
-  // dropdown for free.
+  // custom dropdown, not a native <datalist> -- mobile Chrome doesn't
+  // reliably show datalist suggestions at all, which is what made the
+  // first version of this feature not work on an actual phone.
+  let categoryOptions = [];
   function populateCategoryDatalist(){
     const type = document.getElementById('ef-type').value;
-    const cats = [...new Set(allEntries.filter(e=>e.type===type).map(e=>e.category).filter(Boolean))].sort();
-    document.getElementById('ef-cat-list').innerHTML = cats.map(c=>`<option value="${c}">`).join('');
+    categoryOptions = [...new Set(allEntries.filter(e=>e.type===type).map(e=>e.category).filter(Boolean))].sort();
   }
+  function filterCategorySuggestions(){
+    const q = document.getElementById('ef-cat').value.trim().toLowerCase();
+    const matches = q ? categoryOptions.filter(c=>c.toLowerCase().includes(q)) : categoryOptions;
+    const dd = document.getElementById('ef-cat-dropdown');
+    if (!matches.length) { dd.style.display='none'; dd.innerHTML=''; return; }
+    dd.innerHTML = matches.map(c=>`<div class="category-dropdown-item" onmousedown="selectCategorySuggestion('${c.replace(/'/g,"\\'")}')">${c}</div>`).join('');
+    dd.style.display='';
+  }
+  function selectCategorySuggestion(cat){
+    document.getElementById('ef-cat').value = cat;
+    document.getElementById('ef-cat-dropdown').style.display='none';
+  }
+  // Closing on a plain document click (instead of the input's own onblur)
+  // avoids the dropdown disappearing before a tap on one of its own items
+  // registers -- onmousedown above still fires first either way, but this
+  // keeps the dropdown open for anything else inside it too.
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#ef-cat') && !e.target.closest('#ef-cat-dropdown')) {
+      const dd = document.getElementById('ef-cat-dropdown');
+      if (dd) dd.style.display='none';
+    }
+  });
 
   function openAddEntry(type='expense'){
     editEntryId=null;
