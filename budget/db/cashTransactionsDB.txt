@@ -1,2 +1,1 @@
 id|source_id|type|amount|related_source_id|related_entry_id|reference|description|date|recorded_by|created_at
-CTX001|CSRC001|expense|50000||BUD005|PR-20240115|Payroll January 1-15 release|2024-01-15|superadmin|2026-12-20
