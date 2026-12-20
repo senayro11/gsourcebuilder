@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Budget & Finance — Enterprise</title>
   <link rel="stylesheet" href="css/budget.css?v=20261130b">
+  <!-- The plain "chart.min.js" build on cdnjs is now an ES module (ends in
+       an `export{...}` statement), which a non-module script tag can't run
+       at all (silent "Unexpected token 'export'") -- this has to be the
+       .umd. build instead, which assigns window.Chart the old-fashioned way. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.5.1/chart.umd.min.js"></script>
   <script>
     // Applied before first paint so a saved theme preference doesn't
     // flash the wrong theme first -- default (no saved value) is dark,
@@ -52,6 +57,7 @@
         </div>
         <button class="btn btn-primary btn-sm" onclick="openAddEntry()" data-perm="create">+ New Entry</button>
       </div>
+      <div id="low-balance-alert"></div>
       <div class="grid-2" style="margin-bottom:20px">
         <div class="card">
           <div class="card-title" style="margin-bottom:16px;color:var(--success)">📈 Income Summary</div>
@@ -62,6 +68,29 @@
           <div id="expense-breakdown"></div>
         </div>
       </div>
+
+      <!-- Charts -- Income vs Expense trend (last 6 months) and visual
+           versions of the two breakdowns above + the Cash Ledger, so
+           patterns are easier to spot than scanning numbers alone. -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:12px">📉 Income vs Expense Trend (Last 6 Months)</div>
+        <canvas id="ov-trend-chart" height="220"></canvas>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Expense by Category</div>
+          <canvas id="ov-expense-chart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px">Income by Category</div>
+          <canvas id="ov-income-chart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:12px">💵 Cash Balance by Source Type</div>
+        <canvas id="ov-cash-chart" height="220"></canvas>
+      </div>
+
       <div class="card">
         <div class="card-header">
           <span class="card-title">📋 Recent Transactions</span>
@@ -133,6 +162,50 @@
         </div>
       </div>
     </div>
+
+    <!-- Cash Monitoring -- registry of cash/bank/e-wallet accounts
+         (Source Types) with a running balance, fed by Cash In/Out,
+         Transfer between sources, and (automatically) by Expense/Income
+         entries that specify a Source Type and by paying off a debt. -->
+    <div class="tab-pane" id="tab-cash">
+      <div class="page-header-row" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">💵 Cash Monitoring</h1></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="openCashTransferModal()" data-perm="create">🔁 Transfer</button>
+          <button class="btn btn-ghost btn-sm" onclick="openCashOutModal()" data-perm="create">➖ Cash Out</button>
+          <button class="btn btn-success btn-sm" onclick="openCashInModal()" data-perm="create">➕ Cash In</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddCashSource()" data-perm="create">+ Source Type</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header"><span class="card-title">Cash Ledger</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Source Type</th><th>Balance</th><th>Low Balance Alert</th><th>Actions</th></tr></thead>
+            <tbody id="cash-source-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Transaction History</span>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select id="cash-tx-filter-source" onchange="filterCashTransactions()" style="width:160px"><option value="">All Sources</option></select>
+            <div class="search-bar" style="max-width:240px">
+              <span>🔍</span>
+              <input type="text" id="cash-tx-search" placeholder="Search..." oninput="filterCashTransactions()">
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th></tr></thead>
+            <tbody id="cash-tx-tbody"></tbody>
+          </table>
+        </div>
+        <div id="cash-tx-pagination"></div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -145,7 +218,7 @@
     </div>
     <div class="form-row">
       <div class="form-group"><label>Type *</label>
-        <select id="ef-type">
+        <select id="ef-type" onchange="toggleEfSourceGroup()">
           <option value="expense">💸 Expense</option>
           <option value="income">📈 Income</option>
           <option value="debt">📝 Debt/Payable</option>
@@ -169,9 +242,119 @@
         </select>
       </div>
     </div>
+    <!-- Only for Expense/Income -- a Debt/Payable isn't a cash movement
+         yet on its own; the Source Type is picked later, when it's
+         actually paid (see the Debt Payment modal). -->
+    <div class="form-group" id="ef-source-group" style="display:none">
+      <label>Source Type</label>
+      <select id="ef-source"><option value="">— Not linked to a cash source —</option></select>
+    </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('entry-modal')">Cancel</button>
       <button class="btn btn-primary" onclick="saveEntry()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Cash Source (Source Type) Modal -->
+<div class="modal-backdrop" id="cash-source-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="cash-source-modal-title">+ Source Type</span>
+      <button class="modal-close" onclick="UI.closeModal('cash-source-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Name *</label><input type="text" id="cs-name" placeholder="e.g. GCash, BDO Savings, Petty Cash"></div>
+    <div class="form-group" id="cs-balance-group"><label>Starting Balance (₱)</label><input type="number" id="cs-balance" step="0.01" value="0"></div>
+    <div class="form-group"><label>Low Balance Alert (₱)</label><input type="number" id="cs-threshold" step="0.01" placeholder="Optional -- leave blank for no alert"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('cash-source-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCashSource()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cash In Modal -->
+<div class="modal-backdrop" id="cash-in-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">➕ Cash In</span>
+      <button class="modal-close" onclick="UI.closeModal('cash-in-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Source Type *</label><select id="ci-source"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Amount (₱) *</label><input type="number" id="ci-amount" step="0.01"></div>
+      <div class="form-group"><label>Date *</label><input type="date" id="ci-date"></div>
+    </div>
+    <div class="form-group"><label>Reference No.</label><input type="text" id="ci-ref"></div>
+    <div class="form-group"><label>Description</label><input type="text" id="ci-desc" placeholder="e.g. Owner's deposit, fund top-up..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('cash-in-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCashIn()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cash Out Modal -->
+<div class="modal-backdrop" id="cash-out-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">➖ Cash Out</span>
+      <button class="modal-close" onclick="UI.closeModal('cash-out-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Source Type *</label><select id="co-source"></select></div>
+    <div class="form-row">
+      <div class="form-group"><label>Amount (₱) *</label><input type="number" id="co-amount" step="0.01"></div>
+      <div class="form-group"><label>Date *</label><input type="date" id="co-date"></div>
+    </div>
+    <div class="form-group"><label>Reference No.</label><input type="text" id="co-ref"></div>
+    <div class="form-group"><label>Description</label><input type="text" id="co-desc" placeholder="e.g. Owner's withdrawal..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('cash-out-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCashOut()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transfer Between Source Types Modal -->
+<div class="modal-backdrop" id="cash-transfer-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔁 Transfer</span>
+      <button class="modal-close" onclick="UI.closeModal('cash-transfer-modal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>From *</label><select id="ctf-from"></select></div>
+      <div class="form-group"><label>To *</label><select id="ctf-to"></select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Amount (₱) *</label><input type="number" id="ctf-amount" step="0.01"></div>
+      <div class="form-group"><label>Date *</label><input type="date" id="ctf-date"></div>
+    </div>
+    <div class="form-group"><label>Reference No.</label><input type="text" id="ctf-ref"></div>
+    <div class="form-group"><label>Description</label><input type="text" id="ctf-desc"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('cash-transfer-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCashTransfer()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Debt Payment Modal -- asks which Source Type the payment came from
+     before marking a debt/payable as paid, so the payout actually shows
+     up as a cash movement (unlike creating the debt entry itself, which
+     is just recording an obligation, not yet a movement of money). -->
+<div class="modal-backdrop" id="debt-payment-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">✅ Mark as Paid</span>
+      <button class="modal-close" onclick="UI.closeModal('debt-payment-modal')">✕</button>
+    </div>
+    <p id="dp-summary" style="color:var(--text2);font-size:13px;margin-bottom:14px"></p>
+    <div class="form-group"><label>Paid From (Source Type) *</label><select id="dp-source"></select></div>
+    <div class="form-group"><label>Date Paid *</label><input type="date" id="dp-date"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('debt-payment-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveDebtPayment()">Confirm Payment</button>
     </div>
   </div>
 </div>
@@ -195,7 +378,8 @@
     { id:'tab-overview', icon:'📊', label:'Overview' },
     { id:'tab-expenses', icon:'💸', label:'Expenses' },
     { id:'tab-income',   icon:'📈', label:'Income' },
-    { id:'tab-debts',    icon:'📝', label:'Debts/Payables' }
+    { id:'tab-debts',    icon:'📝', label:'Debts/Payables' },
+    { id:'tab-cash',     icon:'💵', label:'Cash Monitoring' }
   ];
   function switchTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
@@ -206,6 +390,7 @@
     if (tabId==='tab-expenses') filterExpenses();
     if (tabId==='tab-income') filterIncome();
     if (tabId==='tab-debts') filterDebts();
+    if (tabId==='tab-cash') loadCashMonitoring();
     sessionStorage.setItem('budget_last_tab', tabId);
   }
   UI.buildNavbar(user,'Budget & Finance');
@@ -215,11 +400,16 @@
   AccessRequests.init(user, 'budget');
 
   let allEntries=[], editEntryId=null;
+  let allCashSources=[], allCashTransactions=[], editCashSourceId=null, payingDebtId=null;
+  let ovTrendChart=null, ovExpenseChart=null, ovIncomeChart=null, ovCashChart=null;
 
   async function loadAll() {
     UI.loading(true,'Loading financial data...');
     try {
-      allEntries = await DB.read('budgetDB',true);
+      [allEntries, allCashSources] = await Promise.all([
+        DB.read('budgetDB',true),
+        DB.read('cashSourcesDB',true)
+      ]);
       allEntries.sort((a,b)=>b.date.localeCompare(a.date));
       renderStats();
       loadOverview();
@@ -255,6 +445,95 @@
     // Recent table (last 10)
     document.getElementById('ov-tbody').innerHTML=filtered.slice(0,10).map(e=>entryRow(e)).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3)">No records</td></tr>';
     Auth.applyUIPermissions(user,'budget');
+    renderLowBalanceAlert();
+    renderTrendChart();
+    renderCategoryChart('ov-expense-chart', ovExpenseChart, c=>ovExpenseChart=c, expByCat, '#ef4444');
+    renderCategoryChart('ov-income-chart', ovIncomeChart, c=>ovIncomeChart=c, incByCat, '#10b981');
+    renderCashBalanceChart();
+  }
+
+  // ---- Low Balance Alert ----
+  function renderLowBalanceAlert() {
+    const low = allCashSources.filter(s => s.low_balance_threshold && parseFloat(s.balance) < parseFloat(s.low_balance_threshold));
+    const el = document.getElementById('low-balance-alert');
+    if (!low.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="card" style="margin-bottom:20px;border-left:4px solid var(--danger)">
+      <div class="card-title" style="margin-bottom:10px;color:var(--danger)">⚠️ Low Balance Alert</div>
+      ${low.map(s=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <span>${s.name}</span><strong style="color:var(--danger)">${UI.peso(s.balance)} <span style="color:var(--text3);font-weight:400">(alert at ${UI.peso(s.low_balance_threshold)})</span></strong>
+      </div>`).join('')}
+    </div>`;
+  }
+
+  // ---- Overview charts ----
+  function destroyOvChart(chart) { if (chart) chart.destroy(); }
+  // Builds the last 6 months (oldest first) as 'YYYY-MM' keys, so the
+  // trend always shows a fixed, predictable window ending this month --
+  // not just "every month that happens to have data".
+  function last6Months() {
+    const months = [];
+    const d = new Date();
+    d.setDate(1);
+    for (let i = 5; i >= 0; i--) {
+      const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      months.push(`${m.getFullYear()}-${String(m.getMonth()+1).padStart(2,'0')}`);
+    }
+    return months;
+  }
+  function renderTrendChart() {
+    destroyOvChart(ovTrendChart);
+    if (typeof Chart === 'undefined') return;
+    const months = last6Months();
+    const approved = allEntries.filter(e=>e.status==='approved'||e.status==='paid');
+    const incomeByMonth = months.map(m => approved.filter(e=>e.type==='income'&&e.date.startsWith(m)).reduce((s,e)=>s+parseFloat(e.amount||0),0));
+    const expenseByMonth = months.map(m => approved.filter(e=>e.type==='expense'&&e.date.startsWith(m)).reduce((s,e)=>s+parseFloat(e.amount||0),0));
+    const labels = months.map(m => new Date(m+'-01').toLocaleDateString('en-PH',{month:'short',year:'2-digit'}));
+    try {
+      ovTrendChart = new Chart(document.getElementById('ov-trend-chart'), {
+        type: 'bar',
+        data: { labels, datasets: [
+          { label: 'Income', data: incomeByMonth, backgroundColor: '#10b981' },
+          { label: 'Expense', data: expenseByMonth, backgroundColor: '#ef4444' }
+        ] },
+        options: {
+          scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } },
+          plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8' } } }
+        }
+      });
+    } catch(e) { console.error('Trend chart render failed:', e); }
+  }
+  // Shared by the Expense-by-Category and Income-by-Category doughnuts --
+  // both just plot a {category: total} object, only the canvas/chart-var/
+  // color differ.
+  function renderCategoryChart(canvasId, existingChart, setChart, byCat, color) {
+    destroyOvChart(existingChart);
+    setChart(null);
+    if (typeof Chart === 'undefined' || !Object.keys(byCat).length) return;
+    const palette = ['#6366f1','#f59e0b','#ef4444','#10b981','#0ea5e9','#a855f7','#64748b','#ec4899'];
+    const labels = Object.keys(byCat);
+    try {
+      const chart = new Chart(document.getElementById(canvasId), {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: Object.values(byCat), backgroundColor: labels.map((_,i)=>palette[i%palette.length]) }] },
+        options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+      });
+      setChart(chart);
+    } catch(e) { console.error('Category chart render failed:', e); }
+  }
+  function renderCashBalanceChart() {
+    destroyOvChart(ovCashChart);
+    if (typeof Chart === 'undefined' || !allCashSources.length) return;
+    try {
+      ovCashChart = new Chart(document.getElementById('ov-cash-chart'), {
+        type: 'bar',
+        data: { labels: allCashSources.map(s=>s.name), datasets: [{ label: 'Balance', data: allCashSources.map(s=>parseFloat(s.balance)||0), backgroundColor: '#6366f1' }] },
+        options: {
+          indexAxis: 'y',
+          scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } },
+          plugins: { legend: { display: false } }
+        }
+      });
+    } catch(e) { console.error('Cash balance chart render failed:', e); }
   }
 
   function entryRow(e){
@@ -286,17 +565,28 @@
     Auth.applyUIPermissions(user,'budget');
   }
 
+  // Shows the Source Type field only for Expense/Income -- a Debt/
+  // Payable only becomes a cash movement once it's actually paid (see
+  // markPaid/saveDebtPayment), not at the moment it's recorded.
+  function toggleEfSourceGroup(){
+    const type = document.getElementById('ef-type').value;
+    document.getElementById('ef-source-group').style.display = (type==='expense'||type==='income') ? '' : 'none';
+  }
+
   function openAddEntry(type='expense'){
     editEntryId=null;
     document.getElementById('ef-type').value=type||'expense';
     document.getElementById('ef-date').value=new Date().toISOString().split('T')[0];
     ['ef-cat','ef-amount','ef-desc','ef-ref'].forEach(id=>document.getElementById(id).value='');
     document.getElementById('ef-status').value='approved';
+    populateSourceSelect('ef-source', '— Not linked to a cash source —');
+    document.getElementById('ef-source').value='';
+    toggleEfSourceGroup();
     document.getElementById('entry-modal-title').textContent='+ New Entry';
     UI.openModal('entry-modal');
   }
 
-  function editEntry(id){
+  async function editEntry(id){
     const e=allEntries.find(x=>x.id===id);if(!e)return;
     editEntryId=id;
     document.getElementById('ef-type').value=e.type;
@@ -306,6 +596,15 @@
     document.getElementById('ef-desc').value=e.description;
     document.getElementById('ef-ref').value=e.reference||'';
     document.getElementById('ef-status').value=e.status;
+    populateSourceSelect('ef-source', '— Not linked to a cash source —');
+    // Re-fetch fresh (not allCashTransactions, which may be stale/unloaded
+    // if the Cash Monitoring tab hasn't been visited yet this session) so
+    // the dropdown reflects whichever source this entry is currently
+    // linked to, if any.
+    const allTx = await DB.read('cashTransactionsDB', true);
+    const linked = allTx.find(t=>t.related_entry_id===id);
+    document.getElementById('ef-source').value = linked ? linked.source_id : '';
+    toggleEfSourceGroup();
     document.getElementById('entry-modal-title').textContent='✏️ Edit Entry';
     UI.openModal('entry-modal');
   }
@@ -316,29 +615,308 @@
     UI.loading(true,'Saving...');
     try{
       const data={type,date,category:cat,description:desc,amount,reference:document.getElementById('ef-ref').value,recorded_by:user.username,status:document.getElementById('ef-status').value};
-      if(editEntryId){await DB.update('budgetDB',r=>r.id===editEntryId,data);UI.toast('Updated ✅','success');}
-      else{const all=await DB.read('budgetDB',true);await DB.insert('budgetDB',{id:DB.nextId(all,'id','BUD'),...data});UI.toast('Added ✅','success');}
+      let entryId=editEntryId;
+      if(editEntryId){
+        await DB.update('budgetDB',r=>r.id===editEntryId,data);
+        // Undo whatever this entry previously did to a cash source before
+        // applying the (possibly different) source/amount below -- avoids
+        // double-counting or leaving a stale deduction/credit behind.
+        await reverseLinkedCashTransactions(editEntryId);
+      } else {
+        const all=await DB.read('budgetDB',true);
+        entryId=DB.nextId(all,'id','BUD');
+        await DB.insert('budgetDB',{id:entryId,...data});
+      }
+      const sourceId = (type==='expense'||type==='income') ? document.getElementById('ef-source').value : '';
+      if (sourceId) {
+        const amt = parseFloat(amount);
+        await adjustCashSourceBalance(sourceId, type==='income' ? amt : -amt);
+        await logCashTransaction({ source_id: sourceId, type, amount: amt, related_entry_id: entryId, reference: data.reference, description: data.description, date: data.date });
+      }
+      UI.toast(editEntryId?'Updated ✅':'Added ✅','success');
       UI.closeModal('entry-modal');await loadAll();
     }catch(e){UI.toast('Error: '+e.message,'error');}
     UI.loading(false);
   }
 
-  async function markPaid(id){
-    UI.confirm('Mark this debt as paid?',async()=>{
-      UI.loading(true);
-      try{await DB.update('budgetDB',r=>r.id===id,{status:'paid'});UI.toast('Marked as paid ✅','success');await loadAll();}
-      catch(e){UI.toast('Error: '+e.message,'error');}
-      UI.loading(false);
-    });
+  function markPaid(id){
+    const e=allEntries.find(x=>x.id===id);if(!e)return;
+    payingDebtId=id;
+    document.getElementById('dp-summary').textContent=`${e.category} — ${e.description} (${UI.peso(e.amount)})`;
+    populateSourceSelect('dp-source');
+    document.getElementById('dp-date').value=new Date().toISOString().split('T')[0];
+    UI.openModal('debt-payment-modal');
+  }
+
+  async function saveDebtPayment(){
+    const sourceId=document.getElementById('dp-source').value;
+    const date=document.getElementById('dp-date').value;
+    if(!sourceId){UI.toast('Pumili ng Source Type','warning');return;}
+    if(!date){UI.toast('Fill in the required fields','warning');return;}
+    const e=allEntries.find(x=>x.id===payingDebtId);if(!e)return;
+    UI.loading(true,'Saving...');
+    try{
+      await DB.update('budgetDB',r=>r.id===payingDebtId,{status:'paid'});
+      const amt=parseFloat(e.amount);
+      await adjustCashSourceBalance(sourceId,-amt);
+      await logCashTransaction({ source_id: sourceId, type:'debt_payment', amount: amt, related_entry_id: payingDebtId, reference: e.reference, description: e.description, date });
+      UI.toast('Marked as paid ✅','success');
+      UI.closeModal('debt-payment-modal');
+      await loadAll();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
   }
 
   async function deleteEntry(id){
     UI.confirm('Delete this entry?',async()=>{
       UI.loading(true);
-      try{await DB.remove('budgetDB',r=>r.id===id);UI.toast('Deleted','success');await loadAll();}
+      try{
+        await reverseLinkedCashTransactions(id);
+        await DB.remove('budgetDB',r=>r.id===id);
+        UI.toast('Deleted','success');await loadAll();
+      }
       catch(e){UI.toast('Error: '+e.message,'error');}
       UI.loading(false);
     });
+  }
+
+  // ====================================================================
+  // Cash Monitoring -- Source Types (accounts) with a running balance,
+  // fed by Cash In/Out, Transfer, and (above) by Expense/Income/Debt-
+  // payment entries. Every balance change is paired with a
+  // cashTransactionsDB row, so the running balance is never the only
+  // record of what happened -- see Transaction History.
+  // ====================================================================
+  function cashSourceName(id) { return allCashSources.find(s=>s.id===id)?.name || id; }
+  async function adjustCashSourceBalance(sourceId, delta) {
+    const sources = await DB.read('cashSourcesDB', true);
+    const src = sources.find(s=>s.id===sourceId);
+    if (!src) return;
+    await DB.update('cashSourcesDB', r=>r.id===sourceId, { balance: (parseFloat(src.balance)||0) + delta });
+  }
+  async function logCashTransaction(data) {
+    const all = await DB.read('cashTransactionsDB', true);
+    const row = { id: DB.nextId(all,'id','CTX'), related_source_id:'', related_entry_id:'', reference:'', description:'', recorded_by:user.username, created_at:new Date().toISOString().split('T')[0], ...data };
+    await DB.insert('cashTransactionsDB', row);
+    return row;
+  }
+  // delta to undo a transaction's original effect: income/transfer_in
+  // originally added, so reversing subtracts; everything else (expense,
+  // debt_payment, cash_out, transfer_out) originally subtracted, so
+  // reversing adds back.
+  function reversalDelta(t) {
+    const amt = parseFloat(t.amount)||0;
+    return (t.type==='income'||t.type==='transfer_in') ? -amt : amt;
+  }
+  // Called before an Expense/Income entry's source/amount is changed, and
+  // before any linked entry (expense/income/debt) is deleted -- undoes
+  // whatever that entry previously did to a cash source and removes the
+  // now-stale transaction row(s), so a later re-save starts clean instead
+  // of stacking on top of the old effect.
+  async function reverseLinkedCashTransactions(entryId) {
+    const all = await DB.read('cashTransactionsDB', true);
+    const linked = all.filter(t=>t.related_entry_id===entryId);
+    if (!linked.length) return;
+    for (const t of linked) await adjustCashSourceBalance(t.source_id, reversalDelta(t));
+    await DB.write('cashTransactionsDB', all.filter(t=>t.related_entry_id!==entryId), 'Reverse linked transactions');
+  }
+  // Fills any <select id="elId"> with the current Source Types -- shared
+  // by every modal/filter that needs to pick one (Entry, Cash In/Out,
+  // Transfer, Debt Payment, Transaction History filter).
+  function populateSourceSelect(elId, placeholderLabel) {
+    const sel = document.getElementById(elId);
+    if (!sel) return;
+    const cur = sel.value;
+    const opts = allCashSources.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+    sel.innerHTML = (placeholderLabel ? `<option value="">${placeholderLabel}</option>` : '') + opts;
+    sel.value = cur;
+  }
+  function populateAllSourceSelects() {
+    populateSourceSelect('cash-tx-filter-source', 'All Sources');
+    populateSourceSelect('ci-source');
+    populateSourceSelect('co-source');
+    populateSourceSelect('ctf-from');
+    populateSourceSelect('ctf-to');
+  }
+
+  async function loadCashMonitoring() {
+    UI.loading(true,'Loading cash data...');
+    try {
+      [allCashSources, allCashTransactions] = await Promise.all([
+        DB.read('cashSourcesDB', true),
+        DB.read('cashTransactionsDB', true)
+      ]);
+      renderCashSources();
+      populateAllSourceSelects();
+      filterCashTransactions();
+    } catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+  function renderCashSources() {
+    document.getElementById('cash-source-tbody').innerHTML = allCashSources.map(s => {
+      const low = s.low_balance_threshold && parseFloat(s.balance) < parseFloat(s.low_balance_threshold);
+      return `<tr>
+        <td>${s.name}</td>
+        <td><strong style="color:${low?'var(--danger)':(parseFloat(s.balance)>=0?'var(--text)':'var(--danger)')}">${UI.peso(s.balance)}</strong></td>
+        <td>${s.low_balance_threshold ? UI.peso(s.low_balance_threshold) : '—'}</td>
+        <td>
+          <button class="btn btn-ghost btn-sm" onclick="editCashSource('${s.id}')" data-perm="edit">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCashSource('${s.id}')" data-perm="delete">🗑</button>
+        </td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No source types yet</td></tr>';
+    Auth.applyUIPermissions(user,'budget');
+  }
+
+  function openAddCashSource() {
+    editCashSourceId=null;
+    document.getElementById('cs-name').value='';
+    document.getElementById('cs-balance').value='0';
+    document.getElementById('cs-balance-group').style.display='';
+    document.getElementById('cs-threshold').value='';
+    document.getElementById('cash-source-modal-title').textContent='+ Source Type';
+    UI.openModal('cash-source-modal');
+  }
+  function editCashSource(id) {
+    const s=allCashSources.find(x=>x.id===id);if(!s)return;
+    editCashSourceId=id;
+    document.getElementById('cs-name').value=s.name;
+    // Balance isn't directly editable once a source exists -- it's a
+    // running total built from logged transactions (Cash In/Out/Transfer/
+    // linked entries); editing it here would silently disagree with that
+    // history. Use Cash In/Out (or a correcting entry) to change it.
+    document.getElementById('cs-balance-group').style.display='none';
+    document.getElementById('cs-threshold').value=s.low_balance_threshold||'';
+    document.getElementById('cash-source-modal-title').textContent='✏️ Edit Source Type';
+    UI.openModal('cash-source-modal');
+  }
+  async function saveCashSource() {
+    const name=document.getElementById('cs-name').value.trim();
+    if(!name){UI.toast('Fill in the required fields','warning');return;}
+    UI.loading(true,'Saving...');
+    try{
+      const threshold=document.getElementById('cs-threshold').value;
+      if(editCashSourceId){
+        await DB.update('cashSourcesDB',r=>r.id===editCashSourceId,{name,low_balance_threshold:threshold});
+        UI.toast('Updated ✅','success');
+      } else {
+        const all=await DB.read('cashSourcesDB',true);
+        const balance=document.getElementById('cs-balance').value||'0';
+        await DB.insert('cashSourcesDB',{id:DB.nextId(all,'id','CSRC'),name,balance,low_balance_threshold:threshold,created_at:new Date().toISOString().split('T')[0]});
+        UI.toast('Added ✅','success');
+      }
+      UI.closeModal('cash-source-modal');
+      await loadAll(); await loadCashMonitoring();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+  function deleteCashSource(id) {
+    UI.confirm('Delete this source type? Its past transaction history stays on record but will show as an unknown source.', async () => {
+      UI.loading(true);
+      try{ await DB.remove('cashSourcesDB',r=>r.id===id); UI.toast('Deleted','success'); await loadAll(); await loadCashMonitoring(); }
+      catch(e){UI.toast('Error: '+e.message,'error');}
+      UI.loading(false);
+    });
+  }
+
+  function openCashInModal(){
+    populateSourceSelect('ci-source');
+    document.getElementById('ci-amount').value='';
+    document.getElementById('ci-date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('ci-ref').value='';
+    document.getElementById('ci-desc').value='';
+    UI.openModal('cash-in-modal');
+  }
+  async function saveCashIn(){
+    const sourceId=document.getElementById('ci-source').value, amount=document.getElementById('ci-amount').value, date=document.getElementById('ci-date').value;
+    if(!sourceId||!amount||!date){UI.toast('Fill in the required fields','warning');return;}
+    UI.loading(true,'Saving...');
+    try{
+      const amt=parseFloat(amount);
+      await adjustCashSourceBalance(sourceId,amt);
+      await logCashTransaction({ source_id:sourceId, type:'cash_in', amount:amt, reference:document.getElementById('ci-ref').value, description:document.getElementById('ci-desc').value.trim(), date });
+      UI.toast('Added ✅','success');
+      UI.closeModal('cash-in-modal');
+      await loadAll(); await loadCashMonitoring();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+
+  function openCashOutModal(){
+    populateSourceSelect('co-source');
+    document.getElementById('co-amount').value='';
+    document.getElementById('co-date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('co-ref').value='';
+    document.getElementById('co-desc').value='';
+    UI.openModal('cash-out-modal');
+  }
+  async function saveCashOut(){
+    const sourceId=document.getElementById('co-source').value, amount=document.getElementById('co-amount').value, date=document.getElementById('co-date').value;
+    if(!sourceId||!amount||!date){UI.toast('Fill in the required fields','warning');return;}
+    UI.loading(true,'Saving...');
+    try{
+      const amt=parseFloat(amount);
+      await adjustCashSourceBalance(sourceId,-amt);
+      await logCashTransaction({ source_id:sourceId, type:'cash_out', amount:amt, reference:document.getElementById('co-ref').value, description:document.getElementById('co-desc').value.trim(), date });
+      UI.toast('Added ✅','success');
+      UI.closeModal('cash-out-modal');
+      await loadAll(); await loadCashMonitoring();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+
+  function openCashTransferModal(){
+    populateSourceSelect('ctf-from');
+    populateSourceSelect('ctf-to');
+    document.getElementById('ctf-amount').value='';
+    document.getElementById('ctf-date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('ctf-ref').value='';
+    document.getElementById('ctf-desc').value='';
+    UI.openModal('cash-transfer-modal');
+  }
+  async function saveCashTransfer(){
+    const fromId=document.getElementById('ctf-from').value, toId=document.getElementById('ctf-to').value, amount=document.getElementById('ctf-amount').value, date=document.getElementById('ctf-date').value;
+    if(!fromId||!toId||!amount||!date){UI.toast('Fill in the required fields','warning');return;}
+    if(fromId===toId){UI.toast('Dapat magkaiba ang From at To','warning');return;}
+    UI.loading(true,'Saving...');
+    try{
+      const amt=parseFloat(amount);
+      const ref=document.getElementById('ctf-ref').value, desc=document.getElementById('ctf-desc').value.trim();
+      await adjustCashSourceBalance(fromId,-amt);
+      await adjustCashSourceBalance(toId,amt);
+      await logCashTransaction({ source_id:fromId, type:'transfer_out', amount:amt, related_source_id:toId, reference:ref, description:desc, date });
+      await logCashTransaction({ source_id:toId, type:'transfer_in', amount:amt, related_source_id:fromId, reference:ref, description:desc, date });
+      UI.toast('Transferred ✅','success');
+      UI.closeModal('cash-transfer-modal');
+      await loadAll(); await loadCashMonitoring();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+
+  const CASH_TX_LABELS = { cash_in:'Cash In', cash_out:'Cash Out', transfer_out:'Transfer Out', transfer_in:'Transfer In', income:'Income', expense:'Expense', debt_payment:'Debt Payment' };
+  const CASH_TX_COLORS = { cash_in:'badge-success', cash_out:'badge-danger', transfer_out:'badge-warning', transfer_in:'badge-success', income:'badge-success', expense:'badge-danger', debt_payment:'badge-danger' };
+  function cashTxRow(t) {
+    const isCredit = t.type==='cash_in'||t.type==='transfer_in'||t.type==='income';
+    const related = t.related_source_id ? cashSourceName(t.related_source_id) : (t.related_entry_id ? `Entry ${t.related_entry_id}` : '—');
+    return `<tr>
+      <td>${UI.dateStr(t.date)}</td>
+      <td>${cashSourceName(t.source_id)}</td>
+      <td><span class="badge ${CASH_TX_COLORS[t.type]||'badge-gray'}">${CASH_TX_LABELS[t.type]||t.type}</span></td>
+      <td><strong style="color:${isCredit?'var(--success)':'var(--danger)'}">${isCredit?'+':'-'}${UI.peso(t.amount)}</strong></td>
+      <td>${related}</td>
+      <td class="mono" style="font-size:11px">${t.reference||'—'}</td>
+      <td>${t.description||'—'}</td>
+    </tr>`;
+  }
+  function filterCashTransactions(page=1) {
+    const sourceId = document.getElementById('cash-tx-filter-source').value;
+    const q = (document.getElementById('cash-tx-search').value||'').trim().toLowerCase();
+    let rows = allCashTransactions.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created_at||'').localeCompare(a.created_at||''));
+    if (sourceId) rows = rows.filter(t=>t.source_id===sourceId||t.related_source_id===sourceId);
+    if (q) rows = rows.filter(t=>(t.description||'').toLowerCase().includes(q)||(t.reference||'').toLowerCase().includes(q)||cashSourceName(t.source_id).toLowerCase().includes(q));
+    const paged = UI.paginate(rows, page);
+    document.getElementById('cash-tx-tbody').innerHTML = paged.rows.map(cashTxRow).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No transactions yet</td></tr>';
+    UI.renderPagination('cash-tx-pagination', paged, p=>filterCashTransactions(p));
   }
 
   // Set default month to current

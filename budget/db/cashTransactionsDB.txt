@@ -1,0 +1,1 @@
+id|source_id|type|amount|related_source_id|related_entry_id|reference|description|date|recorded_by|created_at
