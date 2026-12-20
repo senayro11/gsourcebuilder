@@ -218,7 +218,7 @@
     </div>
     <div class="form-row">
       <div class="form-group"><label>Type *</label>
-        <select id="ef-type" onchange="toggleEfSourceGroup()">
+        <select id="ef-type" onchange="toggleEfSourceGroup();populateCategoryDatalist();">
           <option value="expense">💸 Expense</option>
           <option value="income">📈 Income</option>
           <option value="debt">📝 Debt/Payable</option>
@@ -227,7 +227,10 @@
       <div class="form-group"><label>Date *</label><input type="date" id="ef-date"></div>
     </div>
     <div class="form-row">
-      <div class="form-group"><label>Category *</label><input type="text" id="ef-cat" placeholder="e.g. Utilities, Sales, Supplier..."></div>
+      <div class="form-group"><label>Category *</label>
+        <input type="text" id="ef-cat" list="ef-cat-list" placeholder="Type to search or add a new category...">
+        <datalist id="ef-cat-list"></datalist>
+      </div>
       <div class="form-group"><label>Amount (₱) *</label><input type="number" id="ef-amount" step="0.01"></div>
     </div>
     <div class="form-group"><label>Description *</label><input type="text" id="ef-desc" placeholder="Entry details..."></div>
@@ -572,6 +575,16 @@
     const type = document.getElementById('ef-type').value;
     document.getElementById('ef-source-group').style.display = (type==='expense'||type==='income') ? '' : 'none';
   }
+  // Category stays a free-text field (typing a brand-new value is how a
+  // category gets "added" -- there's no separate categories list to
+  // manage) but suggests previously-used ones for the current Type via a
+  // native <datalist>, which also gives the browser's own type-to-filter
+  // dropdown for free.
+  function populateCategoryDatalist(){
+    const type = document.getElementById('ef-type').value;
+    const cats = [...new Set(allEntries.filter(e=>e.type===type).map(e=>e.category).filter(Boolean))].sort();
+    document.getElementById('ef-cat-list').innerHTML = cats.map(c=>`<option value="${c}">`).join('');
+  }
 
   function openAddEntry(type='expense'){
     editEntryId=null;
@@ -582,6 +595,7 @@
     populateSourceSelect('ef-source', '— Not linked to a cash source —');
     document.getElementById('ef-source').value='';
     toggleEfSourceGroup();
+    populateCategoryDatalist();
     document.getElementById('entry-modal-title').textContent='+ New Entry';
     UI.openModal('entry-modal');
   }
@@ -605,6 +619,7 @@
     const linked = allTx.find(t=>t.related_entry_id===id);
     document.getElementById('ef-source').value = linked ? linked.source_id : '';
     toggleEfSourceGroup();
+    populateCategoryDatalist();
     document.getElementById('entry-modal-title').textContent='✏️ Edit Entry';
     UI.openModal('entry-modal');
   }
