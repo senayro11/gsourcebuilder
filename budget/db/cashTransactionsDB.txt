@@ -2,3 +2,4 @@ id|source_id|type|amount|related_source_id|related_entry_id|reference|descriptio
 CTX001|CSRC001|expense|50000||BUD005|PR-20240115|Payroll January 1-15 release|2024-01-15|superadmin|2026-12-20
 CTX002|CSRC001|cash_in|70000|||73848||2026-12-20|superadmin|2026-12-20
 CTX003|CSRC001|transfer_out|2000|CSRC002|||Withdraw|2026-12-20|superadmin|2026-12-21
+CTX004|CSRC002|transfer_in|2000|CSRC001|||Withdraw|2026-12-20|superadmin|2026-12-21
