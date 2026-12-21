@@ -116,8 +116,14 @@
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
-          <input type="date" id="exp-filter-from" onchange="filterExpenses()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <input type="date" id="exp-filter-to" onchange="filterExpenses()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
+            <input type="date" id="exp-filter-from" onchange="filterExpenses()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
+            <input type="date" id="exp-filter-to" onchange="filterExpenses()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
         </div>
         <div style="display:flex;gap:8px">
           <select id="exp-filter-status" onchange="filterExpenses()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
@@ -140,8 +146,19 @@
             <tbody id="exp-tbody"></tbody>
           </table>
         </div>
-        <div id="exp-pagination" class="no-print"></div>
-        <div id="exp-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">
+            <label for="exp-perpage">Show</label>
+            <select id="exp-perpage" onchange="filterExpenses()" style="padding:4px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>rows</span>
+          </div>
+          <div id="exp-pagination"></div>
+        </div>
       </div>
     </div>
 
@@ -157,8 +174,14 @@
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
-          <input type="date" id="inc-filter-from" onchange="filterIncome()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <input type="date" id="inc-filter-to" onchange="filterIncome()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
+            <input type="date" id="inc-filter-from" onchange="filterIncome()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
+            <input type="date" id="inc-filter-to" onchange="filterIncome()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
         </div>
         <div style="display:flex;gap:8px">
           <select id="inc-filter-status" onchange="filterIncome()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
@@ -181,8 +204,19 @@
             <tbody id="inc-tbody"></tbody>
           </table>
         </div>
-        <div id="inc-pagination" class="no-print"></div>
-        <div id="inc-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">
+            <label for="inc-perpage">Show</label>
+            <select id="inc-perpage" onchange="filterIncome()" style="padding:4px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>rows</span>
+          </div>
+          <div id="inc-pagination"></div>
+        </div>
       </div>
     </div>
 
@@ -198,8 +232,14 @@
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
-          <input type="date" id="debt-filter-from" onchange="filterDebts()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <input type="date" id="debt-filter-to" onchange="filterDebts()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
+            <input type="date" id="debt-filter-from" onchange="filterDebts()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
+            <input type="date" id="debt-filter-to" onchange="filterDebts()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
         </div>
         <div style="display:flex;gap:8px">
           <select id="debt-filter-status" onchange="filterDebts()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
@@ -222,8 +262,19 @@
             <tbody id="debt-tbody"></tbody>
           </table>
         </div>
-        <div id="debt-pagination" class="no-print"></div>
-        <div id="debt-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">
+            <label for="debt-perpage">Show</label>
+            <select id="debt-perpage" onchange="filterDebts()" style="padding:4px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>rows</span>
+          </div>
+          <div id="debt-pagination"></div>
+        </div>
       </div>
     </div>
 
@@ -255,8 +306,19 @@
             <tbody id="cash-source-tbody"></tbody>
           </table>
         </div>
-        <div id="cash-source-pagination" class="no-print"></div>
-        <div id="cash-source-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">
+            <label for="cash-source-perpage">Show</label>
+            <select id="cash-source-perpage" onchange="filterCashSources()" style="padding:4px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>rows</span>
+          </div>
+          <div id="cash-source-pagination"></div>
+        </div>
       </div>
       <div class="card">
         <div class="card-header">
@@ -277,8 +339,19 @@
             <tbody id="cash-tx-tbody"></tbody>
           </table>
         </div>
-        <div id="cash-tx-pagination" class="no-print"></div>
-        <div id="cash-tx-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
+        <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2)">
+            <label for="cash-tx-perpage">Show</label>
+            <select id="cash-tx-perpage" onchange="filterCashTransactions()" style="padding:4px 8px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+              <option value="10">10</option>
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <span>rows</span>
+          </div>
+          <div id="cash-tx-pagination"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -651,21 +724,22 @@
   function filterEntryType(type, prefix){
     const filtered = getFilteredEntries(type, prefix);
     renderTypeTable(`${prefix}-tbody`, filtered, `${prefix}-pagination`);
-    renderEntryTotals(`${prefix}-totals`, filtered);
   }
   function filterExpenses(){ filterEntryType('expense','exp'); }
   function filterIncome(){ filterEntryType('income','inc'); }
   function filterDebts(){ filterEntryType('debt','debt'); }
 
-  // Sum of every currently-filtered row (not just the page on screen) --
-  // what "how much is this filtered view worth" actually means.
-  function renderEntryTotals(elId, rows){
-    const total = rows.reduce((s,e)=>s+parseFloat(e.amount||0),0);
-    document.getElementById(elId).textContent = `Total: ${UI.peso(total)} (${rows.length} record${rows.length===1?'':'s'})`;
+  // "Show N rows" selector next to each table's pagination -- reads
+  // the matching ${prefix}-perpage <select>, defaulting to 25 if the
+  // table has none.
+  function getPerPage(prefix){
+    const el = document.getElementById(`${prefix}-perpage`);
+    return el ? (parseInt(el.value,10)||25) : 25;
   }
 
   function renderTypeTable(tbodyId,rows,pagId,page=1){
-    const paged=UI.paginate(rows,page);
+    const prefix = tbodyId.replace(/-tbody$/,'');
+    const paged=UI.paginate(rows,page,getPerPage(prefix));
     document.getElementById(tbodyId).innerHTML=paged.rows.map(e=>entryRow(e)).join('')||`<tr><td colspan="8" style="text-align:center;color:var(--text3)">No records</td></tr>`;
     if(pagId)UI.renderPagination(pagId,paged,p=>renderTypeTable(tbodyId,rows,pagId,p));
     Auth.applyUIPermissions(user,'budget');
@@ -957,12 +1031,10 @@
   function filterCashSources(page=1) {
     const q = (document.getElementById('cash-source-search').value||'').trim().toLowerCase();
     const rows = q ? allCashSources.filter(s=>s.name.toLowerCase().includes(q)) : allCashSources;
-    const paged = UI.paginate(rows, page);
+    const paged = UI.paginate(rows, page, getPerPage('cash-source'));
     document.getElementById('cash-source-tbody').innerHTML = paged.rows.map(cashSourceRow).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No source types yet</td></tr>';
     UI.renderPagination('cash-source-pagination', paged, p=>filterCashSources(p));
     Auth.applyUIPermissions(user,'budget');
-    const totalBalance = rows.reduce((s,src)=>s+(parseFloat(src.balance)||0),0);
-    document.getElementById('cash-source-totals').textContent = `Total Balance: ${UI.peso(totalBalance)} (${rows.length} source${rows.length===1?'':'s'})`;
   }
 
   function openAddCashSource() {
@@ -1115,12 +1187,9 @@
   }
   function filterCashTransactions(page=1) {
     const rows = getFilteredCashTransactions();
-    const paged = UI.paginate(rows, page);
+    const paged = UI.paginate(rows, page, getPerPage('cash-tx'));
     document.getElementById('cash-tx-tbody').innerHTML = paged.rows.map(cashTxRow).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No transactions yet</td></tr>';
     UI.renderPagination('cash-tx-pagination', paged, p=>filterCashTransactions(p));
-    const credits = rows.filter(t=>t.type==='cash_in'||t.type==='transfer_in'||t.type==='income').reduce((s,t)=>s+(parseFloat(t.amount)||0),0);
-    const debits = rows.length ? rows.reduce((s,t)=>s+(parseFloat(t.amount)||0),0) - credits : 0;
-    document.getElementById('cash-tx-totals').textContent = `Credits: +${UI.peso(credits)} · Debits: -${UI.peso(debits)} · Net: ${UI.peso(credits-debits)} (${rows.length} record${rows.length===1?'':'s'})`;
   }
   function exportCashTransactionsCsv() {
     const header = ['Date','Source','Type','Amount','Related','Reference','Description'];
