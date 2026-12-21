@@ -320,6 +320,17 @@
           <div id="cash-source-pagination"></div>
         </div>
       </div>
+    </div>
+
+    <!-- Transaction History -- the full audit trail behind Cash
+         Monitoring's running balances (Cash In/Out, Transfers, and the
+         cash side of Expense/Income/Debt Payment entries). Its own tab
+         since it's a record people check on its own, not only while
+         managing Source Types. -->
+    <div class="tab-pane" id="tab-transactions">
+      <div class="page-header-row no-print" style="margin-bottom:16px">
+        <div class="page-header"><h1 style="font-size:20px">🧾 Transaction History</h1></div>
+      </div>
       <div class="card">
         <div class="card-header">
           <span class="card-title">Transaction History</span>
@@ -552,7 +563,8 @@
     { id:'tab-expenses', icon:'💸', label:'Expenses' },
     { id:'tab-income',   icon:'📈', label:'Income' },
     { id:'tab-debts',    icon:'📝', label:'Debts/Payables' },
-    { id:'tab-cash',     icon:'💵', label:'Cash Monitoring' }
+    { id:'tab-cash',     icon:'💵', label:'Cash Monitoring' },
+    { id:'tab-transactions', icon:'🧾', label:'Transaction History' }
   ];
   function switchTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
@@ -563,7 +575,7 @@
     if (tabId==='tab-expenses') filterExpenses();
     if (tabId==='tab-income') filterIncome();
     if (tabId==='tab-debts') filterDebts();
-    if (tabId==='tab-cash') loadCashMonitoring();
+    if (tabId==='tab-cash' || tabId==='tab-transactions') loadCashMonitoring();
     sessionStorage.setItem('budget_last_tab', tabId);
   }
   UI.buildNavbar(user,'Budget & Finance');
