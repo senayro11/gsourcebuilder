@@ -597,14 +597,16 @@
 
   let allEntries=[], editEntryId=null;
   let allCashSources=[], allCashTransactions=[], editCashSourceId=null, payingDebtId=null;
+  let allCategories=[];
   let ovTrendChart=null, ovExpenseChart=null, ovIncomeChart=null, ovCashChart=null;
 
   async function loadAll() {
     UI.loading(true,'Loading financial data...');
     try {
-      [allEntries, allCashSources] = await Promise.all([
+      [allEntries, allCashSources, allCategories] = await Promise.all([
         DB.read('budgetDB',true),
-        DB.read('cashSourcesDB',true)
+        DB.read('cashSourcesDB',true),
+        DB.read('budgetCategoriesDB',true)
       ]);
       allEntries.sort((a,b)=>b.date.localeCompare(a.date));
       renderStats();
@@ -840,7 +842,12 @@
   let categoryOptions = [];
   function populateCategoryDatalist(){
     const type = document.getElementById('ef-type').value;
-    categoryOptions = [...new Set(allEntries.filter(e=>e.type===type).map(e=>e.category).filter(Boolean))].sort();
+    const fromEntries = allEntries.filter(e=>e.type===type).map(e=>e.category);
+    // Suggested categories (budgetCategoriesDB) exist independently of any
+    // entry so they show up in the dropdown right away -- without this,
+    // a category only ever appeared here once some real entry had used it.
+    const fromCategoriesDB = allCategories.filter(c=>c.type===type).map(c=>c.name);
+    categoryOptions = [...new Set([...fromEntries, ...fromCategoriesDB].filter(Boolean))].sort();
   }
   // Collapses casing and extra whitespace for comparison only (never for
   // display/storage) so "pay roll", "Pay Roll" and "payroll" are all
@@ -899,8 +906,12 @@
     UI.loading(true,'Updating...');
     try{
       const oldKey = normCategory(oldCat);
-      const changed = await DB.update('budgetDB', r=>r.type===type && normCategory(r.category)===oldKey, {category:newCat});
-      UI.toast(changed ? `Updated ${changed} ${changed===1?'entry':'entries'}` : 'No matching entries found','success');
+      const changedEntries = await DB.update('budgetDB', r=>r.type===type && normCategory(r.category)===oldKey, {category:newCat});
+      // Also rename it in the suggested-categories list, so a category that
+      // was only ever seeded (never actually used by an entry) can still be
+      // renamed/deleted through this same dropdown.
+      const changedMaster = await DB.update('budgetCategoriesDB', r=>r.type===type && normCategory(r.name)===oldKey, {name:newCat});
+      UI.toast(changedEntries || changedMaster ? 'Updated ✅' : 'No matching category found','success');
       document.getElementById('ef-cat-dropdown').style.display='none';
       await loadAll();
       populateCategoryDatalist();
