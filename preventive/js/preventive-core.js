@@ -730,16 +730,29 @@ const UI = (() => {
     return { rows:rows.slice(start,start+perPage), total, pages, page, showing:`Showing ${start+1}–${Math.min(start+perPage,total)} of ${total}` };
   }
 
+  // Real DOM nodes + addEventListener, not a stringified-onclick -- onPage
+  // often closes over local variables, and `onPage.toString()` only
+  // captures the identifier *names*, not the values they're bound to --
+  // an onclick built that way referenced undefined globals and silently
+  // failed to advance the page.
   function renderPagination(containerId, paged, onPage) {
     const el=document.getElementById(containerId);
     if(!el||paged.pages<=1){if(el)el.innerHTML='';return;}
-    let html=`<div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:16px"><span style="color:#94a3b8;font-size:12px">${paged.showing}</span>`;
+    el.innerHTML='';
+    const wrap=document.createElement('div');
+    wrap.style.cssText='display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:16px';
+    const showing=document.createElement('span');
+    showing.style.cssText='color:#94a3b8;font-size:12px';
+    showing.textContent=paged.showing;
+    wrap.appendChild(showing);
     for(let i=1;i<=paged.pages;i++){
-      const a=i===paged.page?'btn-primary':'btn-ghost';
-      html+=`<button class="btn btn-sm ${a}" onclick="(${onPage.toString()})(${i})">${i}</button>`;
+      const btn=document.createElement('button');
+      btn.className=`btn btn-sm ${i===paged.page?'btn-primary':'btn-ghost'}`;
+      btn.textContent=i;
+      btn.addEventListener('click',()=>onPage(i));
+      wrap.appendChild(btn);
     }
-    html+='</div>';
-    el.innerHTML=html;
+    el.appendChild(wrap);
   }
 
   return { toast, loading, openModal, closeModal, confirm,
