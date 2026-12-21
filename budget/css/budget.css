@@ -551,6 +551,15 @@ input::placeholder { color: var(--text3); }
   }
   th.sticky-col { background: var(--surface2); z-index: 2; }
   tr:hover td.sticky-col { background: var(--surface); }
+  /* Expenses/Income/Debts' Date From+To / Status+Search filter pairs --
+     each pair already splits its own row evenly via flex:1 on its two
+     children regardless of screen size (fixing the real bug: the
+     shared `input, select { width:100% }` rule otherwise made every
+     field claim a full row on its own). Stacking the two pairs into
+     their own rows is a mobile-only space trade -- on a wider screen
+     there's room for both pairs side by side in the row's normal flow,
+     so only force the stack under this phone-width breakpoint. */
+  .filter-row-group { flex-direction: column; align-items: stretch; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
