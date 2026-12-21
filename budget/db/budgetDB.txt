@@ -10,3 +10,4 @@ BUD008|2026-12-21|expense|Jas|Rrrd|2||superadmin|approved
 BUD009|2026-12-21|expense|Jas|Fhhh|2||superadmin|approved
 BUD010|2026-12-21|expense|Hdjdf|Ffx|5||superadmin|pending
 BUD011|2026-12-21|expense|Orp urud|Ffcc|5||superadmin|rejected
+BUD012|2026-12-21|expense|Payroll|Ffs|22||superadmin|approved
