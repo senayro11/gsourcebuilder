@@ -582,9 +582,11 @@ input::placeholder { color: var(--text3); }
   border-radius: var(--radius); margin-top: 4px; max-height: 180px;
   overflow-y: auto; box-shadow: var(--shadow);
 }
-.category-dropdown-item { padding: 10px 12px; cursor: pointer; font-size: 14px; }
+.category-dropdown-item { padding: 10px 12px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .category-dropdown-item:hover, .category-dropdown-item.active { background: var(--border); }
 .category-dropdown-add { color: var(--accent); font-weight: 600; border-top: 1px solid var(--border); }
+.category-dropdown-delete { background: none; border: none; cursor: pointer; font-size: 13px; opacity: 0.55; padding: 2px 4px; line-height: 1; flex-shrink: 0; }
+.category-dropdown-delete:hover { opacity: 1; }
 
 /* ---- Print (each table's own Print button calls window.print(); the
    browser's own Print dialog, "Save as PDF" there, is the PDF export).

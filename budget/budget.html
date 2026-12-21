@@ -408,6 +408,27 @@
   </div>
 </div>
 
+<!-- Rename/Remove Category Modal -- there's no separate categories table;
+     the suggestion list is just the distinct category values already in
+     use, so "deleting" one means renaming every entry that uses it (to
+     an existing category to merge it away, or to a corrected name). -->
+<div class="modal-backdrop" id="rename-category-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🗑 Remove/Rename Category</span>
+      <button class="modal-close" onclick="UI.closeModal('rename-category-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      Babagohin nito ang category ng lahat ng entries na gumagamit ng "<strong id="rc-old-name"></strong>". Para tanggalin ito sa listahan, ilipat (merge) sa ibang existing category o itama ang pangalan.
+    </p>
+    <div class="form-group"><label>Bagong Category Name *</label><input type="text" id="rc-new-name" placeholder="e.g. Supplies"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('rename-category-modal')">Cancel</button>
+      <button class="btn btn-danger" onclick="saveRenameCategory()">Rename / Merge</button>
+    </div>
+  </div>
+</div>
+
 <!-- Add/Edit Cash Source (Source Type) Modal -->
 <div class="modal-backdrop" id="cash-source-modal">
   <div class="modal">
@@ -800,7 +821,7 @@
     const q = normCategory(raw);
     const matches = q ? categoryOptions.filter(c=>normCategory(c).includes(q)) : categoryOptions;
     const exactMatch = categoryOptions.some(c=>normCategory(c)===q);
-    let html = matches.map(c=>`<div class="category-dropdown-item" onmousedown="selectCategorySuggestion('${escCategoryJs(c)}')">${c}</div>`).join('');
+    let html = matches.map(c=>`<div class="category-dropdown-item" onmousedown="selectCategorySuggestion('${escCategoryJs(c)}')"><span>${c}</span><button type="button" class="category-dropdown-delete" title="Remove/rename this category" onmousedown="event.stopPropagation();openRenameCategory('${escCategoryJs(c)}')">🗑</button></div>`).join('');
     if (raw.trim() && !exactMatch) {
       html += `<div class="category-dropdown-item category-dropdown-add" onmousedown="selectCategorySuggestion('${escCategoryJs(raw.trim())}')">+ Add "${raw.trim()}" as new category</div>`;
     }
@@ -812,6 +833,36 @@
   function selectCategorySuggestion(cat){
     document.getElementById('ef-cat').value = cat;
     document.getElementById('ef-cat-dropdown').style.display='none';
+  }
+  // There's no separate categories table -- the suggestion list is just
+  // the distinct category values already in use (see populateCategoryDatalist
+  // above), so "deleting" one means renaming every entry that uses it: to
+  // an existing category to merge it away, or to a corrected spelling.
+  let renameCategoryOldName = '', renameCategoryType = '';
+  function openRenameCategory(cat){
+    renameCategoryOldName = cat;
+    renameCategoryType = document.getElementById('ef-type').value;
+    document.getElementById('rc-old-name').textContent = cat;
+    document.getElementById('rc-new-name').value = '';
+    document.getElementById('ef-cat-dropdown').style.display='none';
+    UI.openModal('rename-category-modal');
+  }
+  async function saveRenameCategory(){
+    const newName = document.getElementById('rc-new-name').value.trim();
+    if(!newName){UI.toast('Fill in the required fields','warning');return;}
+    UI.loading(true,'Updating...');
+    try{
+      const type = renameCategoryType, oldKey = normCategory(renameCategoryOldName);
+      const changed = await DB.update('budgetDB', r=>r.type===type && normCategory(r.category)===oldKey, {category:newName});
+      UI.toast(changed ? `Na-update ang ${changed} entr${changed===1?'y':'ies'} ✅` : 'Walang nahanap na entry','success');
+      UI.closeModal('rename-category-modal');
+      await loadAll();
+      populateCategoryDatalist();
+      if(type==='expense') filterExpenses();
+      else if(type==='income') filterIncome();
+      else if(type==='debt') filterDebts();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
   }
   // Closing on a plain document click (instead of the input's own onblur)
   // avoids the dropdown disappearing before a tap on one of its own items
