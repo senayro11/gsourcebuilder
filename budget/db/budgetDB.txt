@@ -4,4 +4,3 @@ BUD003|2024-01-14|income|Sales|POS Sales January 1-15|450000.00|RPT-20240115|sup
 BUD004|2024-01-15|debt|Supplier|Payment to supplier - ABC Trading|25000.00|INV-2024001|admin_bud|pending
 BUD007|2026-12-20|expense|Uncategorized|Ffu|3||superadmin|approved
 BUD010|2026-12-21|expense|Uncategorized|Ffx|5||superadmin|pending
-BUD014|2026-12-21|expense|Uncategorized|Fdss|2||superadmin|approved
