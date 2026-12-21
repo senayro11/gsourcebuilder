@@ -114,22 +114,23 @@
           <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create">+ Expense</button>
         </div>
       </div>
-      <div class="page-header-row no-print" style="margin-bottom:16px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="date" id="exp-filter-from" onchange="filterExpenses()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <span style="color:var(--text3)">–</span>
-          <input type="date" id="exp-filter-to" onchange="filterExpenses()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <select id="exp-filter-status" onchange="filterExpenses()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+      <div class="page-header-row no-print" style="margin-bottom:16px;flex-direction:column;align-items:stretch">
+        <div style="display:flex;gap:8px">
+          <input type="date" id="exp-filter-from" onchange="filterExpenses()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <input type="date" id="exp-filter-to" onchange="filterExpenses()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+        </div>
+        <div style="display:flex;gap:8px">
+          <select id="exp-filter-status" onchange="filterExpenses()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
           </select>
-        </div>
-        <div class="search-bar" style="max-width:280px">
-          <span>🔍</span>
-          <input type="text" id="exp-search" placeholder="Search..." oninput="filterExpenses()">
+          <div class="search-bar" style="flex:1;min-width:0">
+            <span>🔍</span>
+            <input type="text" id="exp-search" placeholder="Search..." oninput="filterExpenses()">
+          </div>
         </div>
       </div>
       <div class="card">
@@ -154,22 +155,23 @@
           <button class="btn btn-primary btn-sm" onclick="openAddEntry('income')" data-perm="create">+ Income</button>
         </div>
       </div>
-      <div class="page-header-row no-print" style="margin-bottom:16px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="date" id="inc-filter-from" onchange="filterIncome()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <span style="color:var(--text3)">–</span>
-          <input type="date" id="inc-filter-to" onchange="filterIncome()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <select id="inc-filter-status" onchange="filterIncome()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+      <div class="page-header-row no-print" style="margin-bottom:16px;flex-direction:column;align-items:stretch">
+        <div style="display:flex;gap:8px">
+          <input type="date" id="inc-filter-from" onchange="filterIncome()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <input type="date" id="inc-filter-to" onchange="filterIncome()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+        </div>
+        <div style="display:flex;gap:8px">
+          <select id="inc-filter-status" onchange="filterIncome()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
           </select>
-        </div>
-        <div class="search-bar" style="max-width:280px">
-          <span>🔍</span>
-          <input type="text" id="inc-search" placeholder="Search..." oninput="filterIncome()">
+          <div class="search-bar" style="flex:1;min-width:0">
+            <span>🔍</span>
+            <input type="text" id="inc-search" placeholder="Search..." oninput="filterIncome()">
+          </div>
         </div>
       </div>
       <div class="card">
@@ -194,22 +196,23 @@
           <button class="btn btn-primary btn-sm" onclick="openAddEntry('debt')" data-perm="create">+ Debt/Payable</button>
         </div>
       </div>
-      <div class="page-header-row no-print" style="margin-bottom:16px">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input type="date" id="debt-filter-from" onchange="filterDebts()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <span style="color:var(--text3)">–</span>
-          <input type="date" id="debt-filter-to" onchange="filterDebts()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <select id="debt-filter-status" onchange="filterDebts()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+      <div class="page-header-row no-print" style="margin-bottom:16px;flex-direction:column;align-items:stretch">
+        <div style="display:flex;gap:8px">
+          <input type="date" id="debt-filter-from" onchange="filterDebts()" title="Date From" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <input type="date" id="debt-filter-to" onchange="filterDebts()" title="Date To" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+        </div>
+        <div style="display:flex;gap:8px">
+          <select id="debt-filter-status" onchange="filterDebts()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
           </select>
-        </div>
-        <div class="search-bar" style="max-width:280px">
-          <span>🔍</span>
-          <input type="text" id="debt-search" placeholder="Search..." oninput="filterDebts()">
+          <div class="search-bar" style="flex:1;min-width:0">
+            <span>🔍</span>
+            <input type="text" id="debt-search" placeholder="Search..." oninput="filterDebts()">
+          </div>
         </div>
       </div>
       <div class="card">
