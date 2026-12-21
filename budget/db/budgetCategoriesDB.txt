@@ -1,0 +1,39 @@
+id|type|name|created_at
+CAT001|expense|Utilities|2026-12-21
+CAT002|expense|Supplies|2026-12-21
+CAT003|expense|Maintenance & Repairs|2026-12-21
+CAT004|expense|Fuel & Transportation|2026-12-21
+CAT005|expense|Security Services|2026-12-21
+CAT006|expense|Laundry & Linen|2026-12-21
+CAT007|expense|Payroll|2026-12-21
+CAT008|expense|Employee Benefits|2026-12-21
+CAT009|expense|Training & Development|2026-12-21
+CAT010|expense|Uniforms|2026-12-21
+CAT011|expense|Rent|2026-12-21
+CAT012|expense|Insurance|2026-12-21
+CAT013|expense|Professional Fees|2026-12-21
+CAT014|expense|Taxes & Licenses|2026-12-21
+CAT015|expense|Marketing & Advertising|2026-12-21
+CAT016|expense|Bank Charges|2026-12-21
+CAT017|expense|Food & Beverage Cost|2026-12-21
+CAT018|expense|Guest Amenities|2026-12-21
+CAT019|expense|Equipment Purchase|2026-12-21
+CAT020|expense|Pest Control|2026-12-21
+CAT021|expense|Waste Management|2026-12-21
+CAT022|expense|Miscellaneous|2026-12-21
+CAT023|income|Room Revenue|2026-12-21
+CAT024|income|Food & Beverage Sales|2026-12-21
+CAT025|income|Event/Function Hall Rental|2026-12-21
+CAT026|income|Service Charge|2026-12-21
+CAT027|income|Parking Fee|2026-12-21
+CAT028|income|Laundry Service|2026-12-21
+CAT029|income|Other Operating Income|2026-12-21
+CAT030|income|Owner's Capital|2026-12-21
+CAT031|income|Interest Income|2026-12-21
+CAT032|debt|Supplier Payable|2026-12-21
+CAT033|debt|Utility Bills Payable|2026-12-21
+CAT034|debt|Loan Payment|2026-12-21
+CAT035|debt|Rent Payable|2026-12-21
+CAT036|debt|Payroll Payable|2026-12-21
+CAT037|debt|Tax Payable|2026-12-21
+CAT038|debt|Contractor Payable|2026-12-21
