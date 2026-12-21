@@ -1018,7 +1018,7 @@
   async function saveDebtPayment(){
     const sourceId=document.getElementById('dp-source').value;
     const date=document.getElementById('dp-date').value;
-    if(!sourceId){UI.toast('Pumili ng Source Type','warning');return;}
+    if(!sourceId){UI.toast('Select a Source Type','warning');return;}
     if(!date){UI.toast('Fill in the required fields','warning');return;}
     const e=allEntries.find(x=>x.id===payingDebtId);if(!e)return;
     UI.loading(true,'Saving...');
@@ -1054,7 +1054,7 @@
   // cashTransactionsDB row, so the running balance is never the only
   // record of what happened -- see Transaction History.
   // ====================================================================
-  function cashSourceName(id) { return allCashSources.find(s=>s.id===id)?.name || id; }
+  function cashSourceName(id) { return allCashSources.find(s=>s.id===id)?.name || 'Unknown Source'; }
   async function adjustCashSourceBalance(sourceId, delta) {
     const sources = await DB.read('cashSourcesDB', true);
     const src = sources.find(s=>s.id===sourceId);
