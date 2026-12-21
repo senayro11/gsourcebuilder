@@ -1,3 +1,2 @@
 id|name|balance|low_balance_threshold|created_at
-CSRC001|Eastwest|50000|1000|2026-12-21
 CSRC002|Cash on hand|2000|1000|2026-12-21
