@@ -163,6 +163,7 @@
             <tbody id="debt-tbody"></tbody>
           </table>
         </div>
+        <div id="debt-pagination"></div>
       </div>
     </div>
 
@@ -181,13 +182,20 @@
         </div>
       </div>
       <div class="card" style="margin-bottom:20px">
-        <div class="card-header"><span class="card-title">Cash Ledger</span></div>
+        <div class="card-header">
+          <span class="card-title">Cash Ledger</span>
+          <div class="search-bar" style="max-width:240px">
+            <span>🔍</span>
+            <input type="text" id="cash-source-search" placeholder="Search..." oninput="filterCashSources()">
+          </div>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Source Type</th><th>Balance</th><th>Low Balance Alert</th><th>Actions</th></tr></thead>
             <tbody id="cash-source-tbody"></tbody>
           </table>
         </div>
+        <div id="cash-source-pagination"></div>
       </div>
       <div class="card">
         <div class="card-header">
@@ -563,7 +571,7 @@
 
   function filterExpenses(){const q=document.getElementById('exp-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='expense'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('exp-tbody',filtered,'exp-pagination');}
   function filterIncome(){const q=document.getElementById('inc-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='income'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('inc-tbody',filtered,'inc-pagination');}
-  function filterDebts(){const q=document.getElementById('debt-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='debt'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('debt-tbody',filtered,null);}
+  function filterDebts(){const q=document.getElementById('debt-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='debt'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('debt-tbody',filtered,'debt-pagination');}
 
   function renderTypeTable(tbodyId,rows,pagId,page=1){
     const paged=UI.paginate(rows,page);
@@ -811,25 +819,30 @@
         DB.read('cashSourcesDB', true),
         DB.read('cashTransactionsDB', true)
       ]);
-      renderCashSources();
+      filterCashSources();
       populateAllSourceSelects();
       filterCashTransactions();
     } catch(e){UI.toast('Error: '+e.message,'error');}
     UI.loading(false);
   }
-  function renderCashSources() {
-    document.getElementById('cash-source-tbody').innerHTML = allCashSources.map(s => {
-      const low = s.low_balance_threshold && parseFloat(s.balance) < parseFloat(s.low_balance_threshold);
-      return `<tr>
-        <td>${s.name}</td>
-        <td><strong style="color:${low?'var(--danger)':(parseFloat(s.balance)>=0?'var(--text)':'var(--danger)')}">${UI.peso(s.balance)}</strong></td>
-        <td>${s.low_balance_threshold ? UI.peso(s.low_balance_threshold) : '—'}</td>
-        <td>
-          <button class="btn btn-ghost btn-sm" onclick="editCashSource('${s.id}')" data-perm="edit">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteCashSource('${s.id}')" data-perm="delete">🗑</button>
-        </td>
-      </tr>`;
-    }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No source types yet</td></tr>';
+  function cashSourceRow(s) {
+    const low = s.low_balance_threshold && parseFloat(s.balance) < parseFloat(s.low_balance_threshold);
+    return `<tr>
+      <td>${s.name}</td>
+      <td><strong style="color:${low?'var(--danger)':(parseFloat(s.balance)>=0?'var(--text)':'var(--danger)')}">${UI.peso(s.balance)}</strong></td>
+      <td>${s.low_balance_threshold ? UI.peso(s.low_balance_threshold) : '—'}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="editCashSource('${s.id}')" data-perm="edit">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteCashSource('${s.id}')" data-perm="delete">🗑</button>
+      </td>
+    </tr>`;
+  }
+  function filterCashSources(page=1) {
+    const q = (document.getElementById('cash-source-search').value||'').trim().toLowerCase();
+    const rows = q ? allCashSources.filter(s=>s.name.toLowerCase().includes(q)) : allCashSources;
+    const paged = UI.paginate(rows, page);
+    document.getElementById('cash-source-tbody').innerHTML = paged.rows.map(cashSourceRow).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No source types yet</td></tr>';
+    UI.renderPagination('cash-source-pagination', paged, p=>filterCashSources(p));
     Auth.applyUIPermissions(user,'budget');
   }
 
