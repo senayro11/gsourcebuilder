@@ -5,3 +5,4 @@ CTX004|CSRC002|transfer_in|2000|CSRC001|||Withdraw|2026-12-20|superadmin|2026-12
 CTX005|CSRC001|expense|600||BUD008||Transfer to mama ed|2026-12-21|superadmin|2026-12-21
 CTX006|CSRC002|expense|300||BUD009||Party|2026-12-20|superadmin|2026-12-21
 CTX007|CSRC002|transfer_out|1700|CSRC007||||2026-12-20|superadmin|2026-12-21
+CTX008|CSRC007|transfer_in|1700|CSRC002||||2026-12-20|superadmin|2026-12-21
