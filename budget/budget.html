@@ -609,6 +609,15 @@
       allEntries.sort((a,b)=>b.date.localeCompare(a.date));
       renderStats();
       loadOverview();
+      // loadAll() runs after every entry add/edit/delete/debt-payment, but
+      // only ever re-rendered Overview's own widgets -- whichever of
+      // Expenses/Income/Debts the user was actually looking at kept
+      // showing its stale pre-save rows until they switched tabs away and
+      // back (or reloaded the page). Re-render it too if it's the one on
+      // screen right now.
+      if (document.getElementById('tab-expenses')?.classList.contains('active')) filterExpenses();
+      if (document.getElementById('tab-income')?.classList.contains('active')) filterIncome();
+      if (document.getElementById('tab-debts')?.classList.contains('active')) filterDebts();
     } catch(e){UI.toast('Error: '+e.message,'error');}
     UI.loading(false);
   }
