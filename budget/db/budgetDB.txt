@@ -7,3 +7,4 @@ BUD005|2024-01-15|expense|Payroll|Payroll January 1-15 release|50000.00|PR-20240
 BUD006|2026-12-20|expense|Orp urud|Fhh|2|38383|superadmin|approved
 BUD007|2026-12-20|expense|Jas|Ffu|3||superadmin|approved
 BUD008|2026-12-21|expense|Jas|Rrrd|2||superadmin|approved
+BUD009|2026-12-21|expense|Jas|Fhhh|2||superadmin|approved
