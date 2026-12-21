@@ -74,21 +74,21 @@
            patterns are easier to spot than scanning numbers alone. -->
       <div class="card" style="margin-bottom:20px">
         <div class="card-title" style="margin-bottom:12px">📉 Income vs Expense Trend (Last 6 Months)</div>
-        <canvas id="ov-trend-chart" height="220"></canvas>
+        <div style="position:relative;height:220px"><canvas id="ov-trend-chart"></canvas></div>
       </div>
       <div class="grid-2" style="margin-bottom:20px">
         <div class="card">
           <div class="card-title" style="margin-bottom:12px">Expense by Category</div>
-          <canvas id="ov-expense-chart" height="220"></canvas>
+          <div style="position:relative;height:220px"><canvas id="ov-expense-chart"></canvas></div>
         </div>
         <div class="card">
           <div class="card-title" style="margin-bottom:12px">Income by Category</div>
-          <canvas id="ov-income-chart" height="220"></canvas>
+          <div style="position:relative;height:220px"><canvas id="ov-income-chart"></canvas></div>
         </div>
       </div>
       <div class="card" style="margin-bottom:20px">
         <div class="card-title" style="margin-bottom:12px">💵 Cash Balance by Source Type</div>
-        <canvas id="ov-cash-chart" height="220"></canvas>
+        <div style="position:relative;height:220px"><canvas id="ov-cash-chart"></canvas></div>
       </div>
 
       <div class="card">
@@ -703,6 +703,7 @@
           { label: 'Expense', data: expenseByMonth, backgroundColor: '#ef4444' }
         ] },
         options: {
+          maintainAspectRatio: false,
           scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } },
           plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8' } } }
         }
@@ -722,7 +723,7 @@
       const chart = new Chart(document.getElementById(canvasId), {
         type: 'doughnut',
         data: { labels, datasets: [{ data: Object.values(byCat), backgroundColor: labels.map((_,i)=>palette[i%palette.length]) }] },
-        options: { plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
+        options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, font: { size: 10 } } } } }
       });
       setChart(chart);
     } catch(e) { console.error('Category chart render failed:', e); }
@@ -735,6 +736,7 @@
         type: 'bar',
         data: { labels: allCashSources.map(s=>s.name), datasets: [{ label: 'Balance', data: allCashSources.map(s=>parseFloat(s.balance)||0), backgroundColor: '#6366f1' }] },
         options: {
+          maintainAspectRatio: false,
           indexAxis: 'y',
           scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } },
           plugins: { legend: { display: false } }
