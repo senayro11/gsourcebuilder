@@ -12,3 +12,4 @@ BUD010|2026-12-21|expense|Hdjdf|Ffx|5||superadmin|pending
 BUD011|2026-12-21|expense|Orp urud|Ffcc|5||superadmin|rejected
 BUD012|2026-12-21|expense|Payroll|Ffs|22||superadmin|approved
 BUD013|2026-12-21|expense|Utilities|Dsc|3||superadmin|approved
+BUD014|2026-12-21|expense|Hdjdf|Fdss|2||superadmin|approved
