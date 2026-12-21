@@ -1,1 +1,2 @@
 id|name|balance|low_balance_threshold|created_at
+CSRC001|Eastwest|2600|1000|2026-12-21
