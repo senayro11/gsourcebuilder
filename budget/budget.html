@@ -97,7 +97,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Ref</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Ref</th><th>Status</th><th class="no-print"></th></tr></thead>
             <tbody id="ov-tbody"></tbody>
           </table>
         </div>
@@ -106,64 +106,121 @@
 
     <!-- Expenses -->
     <div class="tab-pane" id="tab-expenses">
-      <div class="page-header-row" style="margin-bottom:16px">
+      <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportExpensesCsv()">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create">+ Expense</button>
+        </div>
+      </div>
+      <div class="page-header-row no-print" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="date" id="exp-filter-from" onchange="filterExpenses()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <span style="color:var(--text3)">–</span>
+          <input type="date" id="exp-filter-to" onchange="filterExpenses()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <select id="exp-filter-status" onchange="filterExpenses()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <option value="">All Status</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+            <option value="paid">Paid</option>
+          </select>
+        </div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="exp-search" placeholder="Search..." oninput="filterExpenses()">
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create">+ Expense</button>
       </div>
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print"></th></tr></thead>
             <tbody id="exp-tbody"></tbody>
           </table>
         </div>
-        <div id="exp-pagination"></div>
+        <div id="exp-pagination" class="no-print"></div>
+        <div id="exp-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
       </div>
     </div>
 
     <!-- Income -->
     <div class="tab-pane" id="tab-income">
-      <div class="page-header-row" style="margin-bottom:16px">
+      <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📈 Income</h1></div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportIncomeCsv()">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('income')" data-perm="create">+ Income</button>
+        </div>
+      </div>
+      <div class="page-header-row no-print" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="date" id="inc-filter-from" onchange="filterIncome()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <span style="color:var(--text3)">–</span>
+          <input type="date" id="inc-filter-to" onchange="filterIncome()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <select id="inc-filter-status" onchange="filterIncome()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <option value="">All Status</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+            <option value="paid">Paid</option>
+          </select>
+        </div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="inc-search" placeholder="Search..." oninput="filterIncome()">
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openAddEntry('income')" data-perm="create">+ Income</button>
       </div>
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print"></th></tr></thead>
             <tbody id="inc-tbody"></tbody>
           </table>
         </div>
-        <div id="inc-pagination"></div>
+        <div id="inc-pagination" class="no-print"></div>
+        <div id="inc-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
       </div>
     </div>
 
     <!-- Debts/Payables -->
     <div class="tab-pane" id="tab-debts">
-      <div class="page-header-row" style="margin-bottom:16px">
+      <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📝 Debts/Payables</h1></div>
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportDebtsCsv()">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('debt')" data-perm="create">+ Debt/Payable</button>
+        </div>
+      </div>
+      <div class="page-header-row no-print" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="date" id="debt-filter-from" onchange="filterDebts()" title="Date From" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <span style="color:var(--text3)">–</span>
+          <input type="date" id="debt-filter-to" onchange="filterDebts()" title="Date To" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <select id="debt-filter-status" onchange="filterDebts()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <option value="">All Status</option>
+            <option value="approved">Approved</option>
+            <option value="pending">Pending</option>
+            <option value="rejected">Rejected</option>
+            <option value="paid">Paid</option>
+          </select>
+        </div>
         <div class="search-bar" style="max-width:280px">
           <span>🔍</span>
           <input type="text" id="debt-search" placeholder="Search..." oninput="filterDebts()">
         </div>
-        <button class="btn btn-primary btn-sm" onclick="openAddEntry('debt')" data-perm="create">+ Debt/Payable</button>
       </div>
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="debt-tbody"></tbody>
           </table>
         </div>
-        <div id="debt-pagination"></div>
+        <div id="debt-pagination" class="no-print"></div>
+        <div id="debt-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
       </div>
     </div>
 
@@ -172,7 +229,7 @@
          Transfer between sources, and (automatically) by Expense/Income
          entries that specify a Source Type and by paying off a debt. -->
     <div class="tab-pane" id="tab-cash">
-      <div class="page-header-row" style="margin-bottom:16px">
+      <div class="page-header-row no-print" style="margin-bottom:16px">
         <div class="page-header"><h1 style="font-size:20px">💵 Cash Monitoring</h1></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-ghost btn-sm" onclick="openCashTransferModal()" data-perm="create">🔁 Transfer</button>
@@ -184,37 +241,41 @@
       <div class="card" style="margin-bottom:20px">
         <div class="card-header">
           <span class="card-title">Cash Ledger</span>
-          <div class="search-bar" style="max-width:240px">
+          <div class="search-bar no-print" style="max-width:240px">
             <span>🔍</span>
             <input type="text" id="cash-source-search" placeholder="Search..." oninput="filterCashSources()">
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Source Type</th><th>Balance</th><th>Low Balance Alert</th><th>Actions</th></tr></thead>
+            <thead><tr><th class="sticky-col">Source Type</th><th>Balance</th><th>Low Balance Alert</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="cash-source-tbody"></tbody>
           </table>
         </div>
-        <div id="cash-source-pagination"></div>
+        <div id="cash-source-pagination" class="no-print"></div>
+        <div id="cash-source-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
       </div>
       <div class="card">
         <div class="card-header">
           <span class="card-title">Transaction History</span>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <select id="cash-tx-filter-source" onchange="filterCashTransactions()" style="width:160px"><option value="">All Sources</option></select>
             <div class="search-bar" style="max-width:240px">
               <span>🔍</span>
               <input type="text" id="cash-tx-search" placeholder="Search..." oninput="filterCashTransactions()">
             </div>
+            <button class="btn btn-ghost btn-sm" onclick="exportCashTransactionsCsv()">⬇ CSV</button>
+            <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th></tr></thead>
             <tbody id="cash-tx-tbody"></tbody>
           </table>
         </div>
-        <div id="cash-tx-pagination"></div>
+        <div id="cash-tx-pagination" class="no-print"></div>
+        <div id="cash-tx-totals" style="margin-top:12px;text-align:right;font-size:13px;color:var(--text2)"></div>
       </div>
     </div>
   </main>
@@ -554,14 +615,14 @@
   function entryRow(e){
     const typeColors={expense:'badge-danger',income:'badge-success',debt:'badge-warning'};
     return `<tr>
-      <td>${e.date}</td>
+      <td class="sticky-col">${e.date}</td>
       <td><span class="badge ${typeColors[e.type]||'badge-gray'}">${e.type}</span></td>
       <td>${e.category}</td>
       <td>${e.description}</td>
       <td><strong style="color:${e.type==='income'?'var(--success)':'var(--danger)'}">${UI.peso(e.amount)}</strong></td>
       <td class="mono" style="font-size:11px">${e.reference||'—'}</td>
       <td>${UI.statusBadge(e.status)}</td>
-      <td>
+      <td class="no-print">
         <button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>
         ${e.type==='debt'&&e.status==='pending'?`<button class="btn btn-success btn-sm" onclick="markPaid('${e.id}')" data-perm="approve">✅ Paid</button>`:''}
         <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="delete">🗑</button>
@@ -569,9 +630,36 @@
     </tr>`;
   }
 
-  function filterExpenses(){const q=document.getElementById('exp-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='expense'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('exp-tbody',filtered,'exp-pagination');}
-  function filterIncome(){const q=document.getElementById('inc-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='income'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('inc-tbody',filtered,'inc-pagination');}
-  function filterDebts(){const q=document.getElementById('debt-search').value.toLowerCase();const filtered=allEntries.filter(e=>e.type==='debt'&&(e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)));renderTypeTable('debt-tbody',filtered,'debt-pagination');}
+  // Shared by Expenses/Income/Debts -- each tab's own id prefix
+  // (exp/inc/debt) names its filter fields, so one function reads
+  // whichever one applies instead of three near-identical copies.
+  function getFilteredEntries(type, prefix){
+    const q = (document.getElementById(`${prefix}-search`).value||'').toLowerCase();
+    const status = document.getElementById(`${prefix}-filter-status`).value;
+    const from = document.getElementById(`${prefix}-filter-from`).value;
+    const to = document.getElementById(`${prefix}-filter-to`).value;
+    let rows = allEntries.filter(e=>e.type===type);
+    if (q) rows = rows.filter(e=>e.description.toLowerCase().includes(q)||e.category.toLowerCase().includes(q));
+    if (status) rows = rows.filter(e=>e.status===status);
+    if (from) rows = rows.filter(e=>e.date>=from);
+    if (to) rows = rows.filter(e=>e.date<=to);
+    return rows;
+  }
+  function filterEntryType(type, prefix){
+    const filtered = getFilteredEntries(type, prefix);
+    renderTypeTable(`${prefix}-tbody`, filtered, `${prefix}-pagination`);
+    renderEntryTotals(`${prefix}-totals`, filtered);
+  }
+  function filterExpenses(){ filterEntryType('expense','exp'); }
+  function filterIncome(){ filterEntryType('income','inc'); }
+  function filterDebts(){ filterEntryType('debt','debt'); }
+
+  // Sum of every currently-filtered row (not just the page on screen) --
+  // what "how much is this filtered view worth" actually means.
+  function renderEntryTotals(elId, rows){
+    const total = rows.reduce((s,e)=>s+parseFloat(e.amount||0),0);
+    document.getElementById(elId).textContent = `Total: ${UI.peso(total)} (${rows.length} record${rows.length===1?'':'s'})`;
+  }
 
   function renderTypeTable(tbodyId,rows,pagId,page=1){
     const paged=UI.paginate(rows,page);
@@ -579,6 +667,32 @@
     if(pagId)UI.renderPagination(pagId,paged,p=>renderTypeTable(tbodyId,rows,pagId,p));
     Auth.applyUIPermissions(user,'budget');
   }
+
+  // ---- CSV export (Expenses/Income/Debts) -- a CSV is a plain string
+  // Excel/Sheets already open natively; the browser's own Print dialog
+  // ("Save as PDF") covers the PDF case, so no PDF-rendering dependency
+  // is needed either. ----
+  function csvEscape(v){
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCsv(filename, rows){
+    const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+  function todayStr(){ return new Date().toISOString().split('T')[0]; }
+  function entryRowsForExport(rows){
+    const header = ['Date','Type','Category','Description','Amount','Reference','Status'];
+    return [header, ...rows.map(e => [e.date, e.type, e.category, e.description, e.amount, e.reference||'', e.status])];
+  }
+  function exportExpensesCsv(){ downloadCsv(`expenses-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('expense','exp'))); }
+  function exportIncomeCsv(){ downloadCsv(`income-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('income','inc'))); }
+  function exportDebtsCsv(){ downloadCsv(`debts-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('debt','debt'))); }
 
   // Shows the Source Type field only for Expense/Income -- a Debt/
   // Payable only becomes a cash movement once it's actually paid (see
@@ -828,10 +942,10 @@
   function cashSourceRow(s) {
     const low = s.low_balance_threshold && parseFloat(s.balance) < parseFloat(s.low_balance_threshold);
     return `<tr>
-      <td>${s.name}</td>
+      <td class="sticky-col">${s.name}</td>
       <td><strong style="color:${low?'var(--danger)':(parseFloat(s.balance)>=0?'var(--text)':'var(--danger)')}">${UI.peso(s.balance)}</strong></td>
       <td>${s.low_balance_threshold ? UI.peso(s.low_balance_threshold) : '—'}</td>
-      <td>
+      <td class="no-print">
         <button class="btn btn-ghost btn-sm" onclick="editCashSource('${s.id}')" data-perm="edit">✏️</button>
         <button class="btn btn-danger btn-sm" onclick="deleteCashSource('${s.id}')" data-perm="delete">🗑</button>
       </td>
@@ -844,6 +958,8 @@
     document.getElementById('cash-source-tbody').innerHTML = paged.rows.map(cashSourceRow).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--text3)">No source types yet</td></tr>';
     UI.renderPagination('cash-source-pagination', paged, p=>filterCashSources(p));
     Auth.applyUIPermissions(user,'budget');
+    const totalBalance = rows.reduce((s,src)=>s+(parseFloat(src.balance)||0),0);
+    document.getElementById('cash-source-totals').textContent = `Total Balance: ${UI.peso(totalBalance)} (${rows.length} source${rows.length===1?'':'s'})`;
   }
 
   function openAddCashSource() {
@@ -977,7 +1093,7 @@
     const isCredit = t.type==='cash_in'||t.type==='transfer_in'||t.type==='income';
     const related = t.related_source_id ? cashSourceName(t.related_source_id) : (t.related_entry_id ? `Entry ${t.related_entry_id}` : '—');
     return `<tr>
-      <td>${UI.dateStr(t.date)}</td>
+      <td class="sticky-col">${UI.dateStr(t.date)}</td>
       <td>${cashSourceName(t.source_id)}</td>
       <td><span class="badge ${CASH_TX_COLORS[t.type]||'badge-gray'}">${CASH_TX_LABELS[t.type]||t.type}</span></td>
       <td><strong style="color:${isCredit?'var(--success)':'var(--danger)'}">${isCredit?'+':'-'}${UI.peso(t.amount)}</strong></td>
@@ -986,15 +1102,31 @@
       <td>${t.description||'—'}</td>
     </tr>`;
   }
-  function filterCashTransactions(page=1) {
+  function getFilteredCashTransactions() {
     const sourceId = document.getElementById('cash-tx-filter-source').value;
     const q = (document.getElementById('cash-tx-search').value||'').trim().toLowerCase();
     let rows = allCashTransactions.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created_at||'').localeCompare(a.created_at||''));
     if (sourceId) rows = rows.filter(t=>t.source_id===sourceId||t.related_source_id===sourceId);
     if (q) rows = rows.filter(t=>(t.description||'').toLowerCase().includes(q)||(t.reference||'').toLowerCase().includes(q)||cashSourceName(t.source_id).toLowerCase().includes(q));
+    return rows;
+  }
+  function filterCashTransactions(page=1) {
+    const rows = getFilteredCashTransactions();
     const paged = UI.paginate(rows, page);
     document.getElementById('cash-tx-tbody').innerHTML = paged.rows.map(cashTxRow).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No transactions yet</td></tr>';
     UI.renderPagination('cash-tx-pagination', paged, p=>filterCashTransactions(p));
+    const credits = rows.filter(t=>t.type==='cash_in'||t.type==='transfer_in'||t.type==='income').reduce((s,t)=>s+(parseFloat(t.amount)||0),0);
+    const debits = rows.length ? rows.reduce((s,t)=>s+(parseFloat(t.amount)||0),0) - credits : 0;
+    document.getElementById('cash-tx-totals').textContent = `Credits: +${UI.peso(credits)} · Debits: -${UI.peso(debits)} · Net: ${UI.peso(credits-debits)} (${rows.length} record${rows.length===1?'':'s'})`;
+  }
+  function exportCashTransactionsCsv() {
+    const header = ['Date','Source','Type','Amount','Related','Reference','Description'];
+    const rows = getFilteredCashTransactions().map(t => {
+      const isCredit = t.type==='cash_in'||t.type==='transfer_in'||t.type==='income';
+      const related = t.related_source_id ? cashSourceName(t.related_source_id) : (t.related_entry_id ? `Entry ${t.related_entry_id}` : '');
+      return [t.date, cashSourceName(t.source_id), CASH_TX_LABELS[t.type]||t.type, `${isCredit?'+':'-'}${t.amount}`, related, t.reference||'', t.description||''];
+    });
+    downloadCsv(`cash-transactions-${todayStr()}.csv`, [header, ...rows]);
   }
 
   // Set default month to current
