@@ -6,5 +6,4 @@ BUD004|2024-01-15|debt|Supplier|Payment to supplier - ABC Trading|25000.00|INV-2
 BUD007|2026-12-20|expense|Uncategorized|Ffu|3||superadmin|approved
 BUD010|2026-12-21|expense|Uncategorized|Ffx|5||superadmin|pending
 BUD012|2026-12-21|expense|Payroll|Ffs|22||superadmin|approved
-BUD013|2026-12-21|expense|Utilities|Dsc|3||superadmin|approved
 BUD014|2026-12-21|expense|Uncategorized|Fdss|2||superadmin|approved
