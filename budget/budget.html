@@ -328,22 +328,33 @@
          since it's a record people check on its own, not only while
          managing Source Types. -->
     <div class="tab-pane" id="tab-transactions">
-      <div class="page-header-row no-print" style="margin-bottom:16px">
+      <div class="page-header-row no-print" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">🧾 Transaction History</h1></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="exportCashTransactionsCsv()">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+        </div>
       </div>
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Transaction History</span>
-          <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <select id="cash-tx-filter-source" onchange="filterCashTransactions()" style="width:160px"><option value="">All Sources</option></select>
-            <div class="search-bar" style="max-width:240px">
-              <span>🔍</span>
-              <input type="text" id="cash-tx-search" placeholder="Search..." oninput="filterCashTransactions()">
-            </div>
-            <button class="btn btn-ghost btn-sm" onclick="exportCashTransactionsCsv()">⬇ CSV</button>
-            <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+      <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
+            <input type="date" id="cash-tx-filter-from" onchange="filterCashTransactions()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          </div>
+          <div style="flex:1;min-width:0">
+            <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
+            <input type="date" id="cash-tx-filter-to" onchange="filterCashTransactions()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
+        <div style="display:flex;gap:8px">
+          <select id="cash-tx-filter-source" onchange="filterCashTransactions()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)"><option value="">All Sources</option></select>
+          <div class="search-bar" style="flex:1;min-width:0">
+            <span>🔍</span>
+            <input type="text" id="cash-tx-search" placeholder="Search..." oninput="filterCashTransactions()">
+          </div>
+        </div>
+      </div>
+      <div class="card">
         <div class="table-wrap">
           <table>
             <thead><tr><th class="sticky-col">Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th></tr></thead>
@@ -1281,9 +1292,13 @@
   function getFilteredCashTransactions() {
     const sourceId = document.getElementById('cash-tx-filter-source').value;
     const q = (document.getElementById('cash-tx-search').value||'').trim().toLowerCase();
+    const from = document.getElementById('cash-tx-filter-from').value;
+    const to = document.getElementById('cash-tx-filter-to').value;
     let rows = allCashTransactions.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created_at||'').localeCompare(a.created_at||''));
     if (sourceId) rows = rows.filter(t=>t.source_id===sourceId||t.related_source_id===sourceId);
     if (q) rows = rows.filter(t=>(t.description||'').toLowerCase().includes(q)||(t.reference||'').toLowerCase().includes(q)||cashSourceName(t.source_id).toLowerCase().includes(q));
+    if (from) rows = rows.filter(t=>t.date>=from);
+    if (to) rows = rows.filter(t=>t.date<=to);
     return rows;
   }
   function filterCashTransactions(page=1) {
