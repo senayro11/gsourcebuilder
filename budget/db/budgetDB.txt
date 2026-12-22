@@ -1,3 +1,3 @@
 id|date|type|category|description|amount|reference|recorded_by|status|vendor|location|tin|mode_of_payment|tax_type|base_price
-BUD005|2026-12-22|expense|Utilities|jkjkji|300|975489764|superadmin|approved|Meralco|calooca|7678-987-98|GCash|nonvat|291.26
+BUD005|2026-12-22|expense|Utilities|jkjkji|300|975489764|superadmin|approved|Meralco|calooca|7678-987-98|GCash|vat|270.98
 BUD006|2026-12-22|expense|Utilities|Meralco - Electric bill|200|Meralco - Electric bill|superadmin|approved|Meralco||||na|200
