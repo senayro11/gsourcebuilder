@@ -1,2 +1,2 @@
-id|date|type|category|description|amount|reference|recorded_by|status
+id|date|type|category|description|amount|reference|recorded_by|status|vendor|location|tin|mode_of_payment|tax_type|base_price
 BUD004|2024-01-15|debt|Supplier|Payment to supplier - ABC Trading|25000.00|INV-2024001|admin_bud|pending
