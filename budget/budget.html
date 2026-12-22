@@ -403,6 +403,7 @@
           <option value="upcoming">Upcoming</option>
           <option value="due_soon">Due Soon</option>
           <option value="overdue">Overdue</option>
+          <option value="partial">Partial</option>
           <option value="paid">Paid</option>
           <option value="inactive">Inactive</option>
         </select>
@@ -704,16 +705,24 @@
       <div class="form-group"><label>Category *</label><input type="text" id="bl-category" list="bl-category-list" placeholder="e.g. Utilities"><datalist id="bl-category-list"></datalist></div>
       <div class="form-group"><label>Vendor</label><input type="text" id="bl-vendor" placeholder="e.g. Meralco"></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label>Due Day of Month *</label><input type="number" id="bl-due-day" min="1" max="31" placeholder="e.g. 15"></div>
-      <div class="form-group"><label>Frequency *</label>
-        <select id="bl-frequency">
-          <option value="monthly">Monthly</option>
-          <option value="quarterly">Quarterly</option>
-          <option value="annual">Annual</option>
-        </select>
-      </div>
+    <div class="form-group"><label>Frequency *</label>
+      <select id="bl-frequency" onchange="toggleBillerFreqFields()">
+        <option value="weekly">Weekly</option>
+        <option value="biweekly">Every 2 Weeks</option>
+        <option value="semimonthly">Semi-monthly (Kinsenas)</option>
+        <option value="monthly" selected>Monthly</option>
+        <option value="quarterly">Quarterly</option>
+        <option value="annual">Annual</option>
+        <option value="custom">Custom</option>
+      </select>
     </div>
+    <div class="form-group" id="bl-due-day-group"><label>Due Day of Month *</label><input type="number" id="bl-due-day" min="1" max="31" placeholder="e.g. 15"></div>
+    <div class="form-row" id="bl-semimonthly-group" style="display:none">
+      <div class="form-group"><label>Due Day 1 *</label><input type="number" id="bl-semi-day1" min="1" max="31" placeholder="e.g. 15"></div>
+      <div class="form-group"><label>Due Day 2 *</label><input type="number" id="bl-semi-day2" min="1" max="31" placeholder="e.g. 30"></div>
+    </div>
+    <div class="form-group" id="bl-start-date-group" style="display:none"><label>Start Date (first due date) *</label><input type="date" id="bl-start-date"></div>
+    <div class="form-group" id="bl-custom-days-group" style="display:none"><label>Repeat Every N Days *</label><input type="number" id="bl-custom-days" min="1" placeholder="e.g. 45"></div>
     <div class="form-row">
       <div class="form-group"><label>Default Amount (₱) *</label><input type="number" id="bl-amount" step="0.01" placeholder="0.00"></div>
       <div class="form-group"><label>Cash Source</label><select id="bl-source"><option value="">— Optional —</option></select></div>
@@ -725,18 +734,23 @@
   </div>
 </div>
 
-<!-- Mark as Paid Modal -- amount is editable since recurring bills (e.g.
-     Meralco) vary month to month; confirming creates a real Budget
-     Expense entry + Cash Monitoring transaction, same as recording it
-     manually would, and updates this biller's default amount. -->
+<!-- Mark as Paid Modal -- Total Amount Due is editable (the actual bill
+     can differ from the generated default, e.g. Meralco varies month to
+     month), and Amount to Pay Now defaults to the remaining balance but
+     can be lowered for a partial payment -- the bill then stays open
+     (status 'partial') instead of advancing to the next due date.
+     Confirming creates a real Budget Expense entry + Cash Monitoring
+     transaction for the amount paid now. -->
 <div class="modal-backdrop" id="mark-paid-modal">
   <div class="modal">
     <div class="modal-header">
       <span class="modal-title">💰 Mark as Paid</span>
       <button class="modal-close" onclick="UI.closeModal('mark-paid-modal')">✕</button>
     </div>
-    <div id="mp-summary" style="font-size:13px;color:var(--text2);margin-bottom:12px"></div>
-    <div class="form-group"><label>Amount Paid (₱) *</label><input type="number" id="mp-amount" step="0.01"></div>
+    <div id="mp-summary" style="font-size:13px;color:var(--text2);margin-bottom:4px"></div>
+    <div id="mp-already-paid" style="font-size:12px;color:var(--warning);margin-bottom:12px"></div>
+    <div class="form-group"><label>Total Amount Due (₱) *</label><input type="number" id="mp-amount-due" step="0.01"></div>
+    <div class="form-group"><label>Amount to Pay Now (₱) *</label><input type="number" id="mp-pay-now" step="0.01"></div>
     <div class="form-row">
       <div class="form-group"><label>Cash Source *</label><select id="mp-source"></select></div>
       <div class="form-group"><label>Date Paid *</label><input type="date" id="mp-date"></div>
@@ -1750,14 +1764,23 @@
 
   // ====================================================================
   // Payment Ledger -- recurring bills (Meralco, rent, insurance...), each
-  // with a due day of month and frequency. paymentLedgerHistoryDB holds
-  // one row per period the biller came due; generatePendingInstances()
-  // keeps exactly one open ('pending') row per active biller, auto-
-  // advancing to the next period (by frequency) once the current one is
-  // marked Paid. Status (Upcoming/Due Soon/Overdue/Paid) is always
-  // computed live from today's date, never stored.
+  // with a frequency (Weekly/Every 2 Weeks/Semi-monthly/Monthly/Quarterly/
+  // Annual/Custom) and its own due-date rule. paymentLedgerHistoryDB holds
+  // one row per instance the biller came due; generatePendingInstances()
+  // keeps exactly one open row ('pending' or 'partial') per active
+  // biller, auto-advancing to the next due date (chained off the last
+  // instance's due_date, never a calendar "period") once the current one
+  // is fully paid. A bill can be paid in installments -- amount_paid
+  // accumulates across Mark Paid calls (each logged in
+  // paymentLedgerPaymentsDB) until it reaches amount_due, only then does
+  // status become 'paid' and the next instance get generated. Date status
+  // (Upcoming/Due Soon/Overdue) is always computed live, never stored.
   // ====================================================================
-  const FREQ_MONTHS = { monthly:1, quarterly:3, annual:12 };
+  function addDaysStr(dateStr, days) {
+    const d = new Date(dateStr+'T00:00:00');
+    d.setDate(d.getDate()+days);
+    return d.toISOString().substring(0,10);
+  }
   function addMonthsToPeriod(period, n) {
     const [y,m] = period.split('-').map(Number);
     const d = new Date(y, m-1+n, 1);
@@ -1769,27 +1792,58 @@
     const day = Math.min(parseInt(dueDay)||1, lastDay);
     return `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   }
+  function addMonthsToDueDate(dueDate, n, dueDay) {
+    const [y,m] = dueDate.split('-').map(Number);
+    return dueDateForPeriod(addMonthsToPeriod(`${y}-${String(m).padStart(2,'0')}`, n), dueDay);
+  }
+  // Semi-monthly/"kinsenas" has two fixed days per month (e.g. 15 & 30) --
+  // distinct from Every 2 Weeks, which is an exact 14-day interval that
+  // drifts across months/years.
+  function nextSemiMonthlyDate(lastDueDate, day1, day2) {
+    const days = [parseInt(day1)||1, parseInt(day2)||1].sort((a,b)=>a-b);
+    const [y,m,day] = lastDueDate.split('-').map(Number);
+    const period = `${y}-${String(m).padStart(2,'0')}`;
+    if (day < days[1]) return dueDateForPeriod(period, days[1]);
+    return dueDateForPeriod(addMonthsToPeriod(period,1), days[0]);
+  }
+  function computeNextDueDate(biller, lastDueDate) {
+    switch (biller.frequency) {
+      case 'weekly': return addDaysStr(lastDueDate, 7);
+      case 'biweekly': return addDaysStr(lastDueDate, 14);
+      case 'custom': return addDaysStr(lastDueDate, parseInt(biller.custom_days)||30);
+      case 'semimonthly': return nextSemiMonthlyDate(lastDueDate, biller.due_day, biller.due_day2);
+      case 'quarterly': return addMonthsToDueDate(lastDueDate, 3, biller.due_day);
+      case 'annual': return addMonthsToDueDate(lastDueDate, 12, biller.due_day);
+      default: return addMonthsToDueDate(lastDueDate, 1, biller.due_day); // monthly
+    }
+  }
+  // A brand-new biller with no history yet -- its very first due date.
+  function firstDueDateForBiller(biller) {
+    if (['weekly','biweekly','custom'].includes(biller.frequency)) return biller.start_date || todayStr();
+    const today = todayStr();
+    const period = today.substring(0,7);
+    if (biller.frequency === 'semimonthly') {
+      const days = [parseInt(biller.due_day)||1, parseInt(biller.due_day2)||1].sort((a,b)=>a-b);
+      for (const d of days) { const c = dueDateForPeriod(period, d); if (c >= today) return c; }
+      return dueDateForPeriod(addMonthsToPeriod(period,1), days[0]);
+    }
+    return dueDateForPeriod(period, biller.due_day); // monthly/quarterly/annual
+  }
   // Runs once per loadAll() -- for every active biller with no open
-  // pending instance, generate the next one due (based on its last
-  // instance's period + frequency, or the current period if it has none
-  // yet) as long as that period has already started.
+  // (pending or partial) instance, generate the next one due.
   async function generatePendingInstances() {
-    const todayPeriod = new Date().toISOString().substring(0,7);
     const newRows = [];
     for (const b of allBillers.filter(x=>x.status==='active')) {
       const billerHistory = allPaymentHistory.filter(h=>h.biller_id===b.id);
-      if (billerHistory.some(h=>h.status==='pending')) continue;
-      const interval = FREQ_MONTHS[b.frequency] || 1;
-      let nextPeriod;
+      if (billerHistory.some(h=>h.status==='pending'||h.status==='partial')) continue;
+      let dueDate;
       if (!billerHistory.length) {
-        nextPeriod = todayPeriod;
+        dueDate = firstDueDateForBiller(b);
       } else {
-        const lastPeriod = billerHistory.map(h=>h.period).sort().slice(-1)[0];
-        nextPeriod = addMonthsToPeriod(lastPeriod, interval);
+        const last = billerHistory.slice().sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(-1)[0];
+        dueDate = computeNextDueDate(b, last.due_date);
       }
-      if (nextPeriod <= todayPeriod) {
-        newRows.push({ biller_id:b.id, period:nextPeriod, due_date:dueDateForPeriod(nextPeriod,b.due_day), amount:b.amount, status:'pending', paid_date:'', linked_entry_id:'', created_at:todayStr() });
-      }
+      newRows.push({ biller_id:b.id, period:dueDate.substring(0,7), due_date:dueDate, amount_due:b.amount, status:'pending', paid_date:'', linked_entry_id:'', created_at:todayStr(), amount_paid:'0' });
     }
     if (!newRows.length) return;
     const all = await DB.read('paymentLedgerHistoryDB', true);
@@ -1797,32 +1851,36 @@
     await DB.write('paymentLedgerHistoryDB', all, 'Generate pending payment instances');
     allPaymentHistory = all;
   }
-  // The instance to show for a biller: its open pending one if any,
-  // otherwise its most recently-generated one (so a just-paid bill keeps
-  // showing as Paid until the next period comes due and generates a new
-  // pending row).
+  // The instance to show for a biller: its open (pending/partial) one if
+  // any, otherwise its most recent one (so a just-paid bill keeps showing
+  // as Paid until the next due date generates a new open row).
   function getCurrentInstance(billerId) {
     const rows = allPaymentHistory.filter(h=>h.biller_id===billerId);
     if (!rows.length) return null;
-    const pending = rows.find(h=>h.status==='pending');
-    if (pending) return pending;
-    return rows.slice().sort((a,b)=>a.period.localeCompare(b.period)).slice(-1)[0];
+    const open = rows.find(h=>h.status==='pending'||h.status==='partial');
+    if (open) return open;
+    return rows.slice().sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(-1)[0];
   }
-  function computeBillStatus(inst) {
+  function remainingBalance(inst) {
+    return Math.max((parseFloat(inst.amount_due)||0) - (parseFloat(inst.amount_paid)||0), 0);
+  }
+  // Date status only -- separate from whether it's partially paid, so the
+  // two combine freely in the badge/filter instead of needing one enum
+  // per combination.
+  function computeDateStatus(inst) {
     if (!inst) return 'none';
     if (inst.status==='paid') return 'paid';
     const today = todayStr();
     if (inst.due_date < today) return 'overdue';
     const diffDays = (new Date(inst.due_date) - new Date(today)) / 86400000;
-    if (diffDays <= 5) return 'due_soon';
-    return 'upcoming';
+    return diffDays <= 5 ? 'due_soon' : 'upcoming';
   }
-  const BILL_STATUS_LABELS = { upcoming:'Upcoming', due_soon:'Due Soon', overdue:'Overdue', paid:'Paid' };
-  const BILL_STATUS_COLORS = { upcoming:'badge-gray', due_soon:'badge-warning', overdue:'badge-danger', paid:'badge-success' };
+  const DATE_STATUS_LABELS = { upcoming:'Upcoming', due_soon:'Due Soon', overdue:'Overdue', paid:'Paid' };
+  const DATE_STATUS_COLORS = { upcoming:'badge-gray', due_soon:'badge-warning', overdue:'badge-danger', paid:'badge-success' };
   function countDueBills() {
     return allBillers.filter(b=>b.status==='active').filter(b=>{
-      const st = computeBillStatus(getCurrentInstance(b.id));
-      return st==='due_soon' || st==='overdue';
+      const ds = computeDateStatus(getCurrentInstance(b.id));
+      return ds==='due_soon' || ds==='overdue';
     }).length;
   }
   function updatePaymentLedgerBadge() {
@@ -1836,15 +1894,16 @@
     const el = document.getElementById('payment-ledger-alert');
     if (!el) return;
     const due = allBillers.filter(b=>b.status==='active').map(b=>({b, inst:getCurrentInstance(b.id)}))
-      .filter(x=>x.inst && ['due_soon','overdue'].includes(computeBillStatus(x.inst)));
+      .filter(x=>x.inst && ['due_soon','overdue'].includes(computeDateStatus(x.inst)));
     if (!due.length) { el.innerHTML = ''; return; }
     el.innerHTML = `<div class="card" style="margin-bottom:20px;border-left:4px solid var(--warning)">
       <div class="card-title" style="margin-bottom:10px;color:var(--warning)">⏰ Upcoming Bills</div>
       ${due.map(({b,inst})=>{
-        const st = computeBillStatus(inst);
+        const ds = computeDateStatus(inst);
+        const bal = remainingBalance(inst);
         return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
           <span>${b.name} <span style="color:var(--text3)">(due ${UI.dateStr(inst.due_date)})</span></span>
-          <strong style="color:${st==='overdue'?'var(--danger)':'var(--warning)'}">${UI.peso(inst.amount)} ${st==='overdue'?'OVERDUE':'DUE SOON'}</strong>
+          <strong style="color:${ds==='overdue'?'var(--danger)':'var(--warning)'}">${UI.peso(bal)} ${ds==='overdue'?'OVERDUE':'DUE SOON'}</strong>
         </div>`;
       }).join('')}
     </div>`;
@@ -1857,20 +1916,25 @@
     else rows = rows.filter(b=>b.status==='active');
     if (q) rows = rows.filter(b=>b.name.toLowerCase().includes(q)||b.category.toLowerCase().includes(q)||(b.vendor||'').toLowerCase().includes(q));
     rows = rows.map(b=>({ b, inst:getCurrentInstance(b.id) }));
-    if (statusFilter && statusFilter!=='inactive') rows = rows.filter(r=>computeBillStatus(r.inst)===statusFilter);
+    if (statusFilter === 'partial') rows = rows.filter(r=>r.inst && r.inst.status==='partial');
+    else if (statusFilter && statusFilter!=='inactive') rows = rows.filter(r=>computeDateStatus(r.inst)===statusFilter);
     rows.sort((a,b)=>(a.inst?.due_date||'').localeCompare(b.inst?.due_date||''));
     document.getElementById('pl-tbody').innerHTML = rows.map(({b,inst})=>{
-      const st = computeBillStatus(inst);
-      const badge = st==='none' ? '<span class="badge badge-gray">—</span>' : `<span class="badge ${BILL_STATUS_COLORS[st]}">${BILL_STATUS_LABELS[st]}</span>`;
+      const ds = computeDateStatus(inst);
+      const partial = inst && inst.status==='partial';
+      const badge = (ds==='none' ? '<span class="badge badge-gray">—</span>' : `<span class="badge ${DATE_STATUS_COLORS[ds]}">${DATE_STATUS_LABELS[ds]}</span>`) + (partial ? ' <span class="badge badge-warning">Partial</span>' : '');
+      const amountCell = partial
+        ? `<strong>${UI.peso(remainingBalance(inst))}</strong> <span style="font-size:11px;color:var(--text3)">left of ${UI.peso(inst.amount_due)}</span>`
+        : `<strong>${UI.peso(inst?inst.amount_due:b.amount)}</strong>`;
       return `<tr>
         <td class="sticky-col">${b.name}</td>
         <td>${b.category}</td>
         <td>${b.vendor||'—'}</td>
         <td>${inst?UI.dateStr(inst.due_date):'—'}</td>
-        <td><strong>${UI.peso(inst?inst.amount:b.amount)}</strong></td>
+        <td>${amountCell}</td>
         <td>${badge}</td>
         <td class="no-print">
-          ${st!=='paid'&&b.status==='active'?`<button class="btn btn-success btn-sm" onclick="openMarkPaid('${b.id}')" data-perm="create">💰 Mark Paid</button>`:''}
+          ${ds!=='paid'&&b.status==='active'?`<button class="btn btn-success btn-sm" onclick="openMarkPaid('${b.id}')" data-perm="create">💰 Mark Paid</button>`:''}
           <button class="btn btn-ghost btn-sm" onclick="editBiller('${b.id}')" data-perm="edit">✏️</button>
           <button class="btn btn-ghost btn-sm" onclick="toggleBillerActive('${b.id}')" data-perm="delete">${b.status==='active'?'🗄 Archive':'♻️ Reactivate'}</button>
         </td>
@@ -1884,6 +1948,17 @@
     const opts = [...new Set([...fromEntries, ...fromCategoriesDB].filter(Boolean))].sort();
     document.getElementById('bl-category-list').innerHTML = opts.map(c=>`<option value="${c}">`).join('');
   }
+  // Shows only the due-date fields relevant to the chosen frequency --
+  // Due Day of Month (monthly/quarterly/annual), two Due Days (semi-
+  // monthly), Start Date (weekly/every-2-weeks/custom, the anchor first
+  // due date), and Repeat Every N Days (custom only).
+  function toggleBillerFreqFields() {
+    const freq = document.getElementById('bl-frequency').value;
+    document.getElementById('bl-due-day-group').style.display = ['monthly','quarterly','annual'].includes(freq) ? '' : 'none';
+    document.getElementById('bl-semimonthly-group').style.display = freq==='semimonthly' ? '' : 'none';
+    document.getElementById('bl-start-date-group').style.display = ['weekly','biweekly','custom'].includes(freq) ? '' : 'none';
+    document.getElementById('bl-custom-days-group').style.display = freq==='custom' ? '' : 'none';
+  }
   function openAddBiller() {
     editBillerId = null;
     populateBillerCategoryList();
@@ -1892,9 +1967,14 @@
     document.getElementById('bl-category').value='';
     document.getElementById('bl-vendor').value='';
     document.getElementById('bl-due-day').value='';
+    document.getElementById('bl-semi-day1').value='';
+    document.getElementById('bl-semi-day2').value='';
+    document.getElementById('bl-start-date').value='';
+    document.getElementById('bl-custom-days').value='';
     document.getElementById('bl-frequency').value='monthly';
     document.getElementById('bl-amount').value='';
     document.getElementById('bl-source').value='';
+    toggleBillerFreqFields();
     document.getElementById('biller-modal-title').textContent='+ Add Biller';
     UI.openModal('biller-modal');
   }
@@ -1906,29 +1986,48 @@
     document.getElementById('bl-name').value=b.name;
     document.getElementById('bl-category').value=b.category;
     document.getElementById('bl-vendor').value=b.vendor||'';
-    document.getElementById('bl-due-day').value=b.due_day;
     document.getElementById('bl-frequency').value=b.frequency||'monthly';
     document.getElementById('bl-amount').value=b.amount;
     document.getElementById('bl-source').value=b.cash_source_id||'';
+    document.getElementById('bl-due-day').value=b.due_day||'';
+    document.getElementById('bl-semi-day1').value=b.due_day||'';
+    document.getElementById('bl-semi-day2').value=b.due_day2||'';
+    document.getElementById('bl-start-date').value=b.start_date||'';
+    document.getElementById('bl-custom-days').value=b.custom_days||'';
+    toggleBillerFreqFields();
     document.getElementById('biller-modal-title').textContent='✏️ Edit Biller';
     UI.openModal('biller-modal');
   }
   async function saveBiller() {
     const name=document.getElementById('bl-name').value.trim();
     const category=document.getElementById('bl-category').value.trim();
-    const dueDay=document.getElementById('bl-due-day').value;
     const amount=document.getElementById('bl-amount').value;
-    if (!name||!category||!dueDay||!amount) { UI.toast('Fill in the required fields','warning'); return; }
+    const frequency=document.getElementById('bl-frequency').value;
+    if (!name||!category||!amount) { UI.toast('Fill in the required fields','warning'); return; }
+    const data = {
+      name, category,
+      vendor: document.getElementById('bl-vendor').value.trim(),
+      amount, frequency,
+      cash_source_id: document.getElementById('bl-source').value,
+      due_day:'', due_day2:'', custom_days:'', start_date:''
+    };
+    if (['monthly','quarterly','annual'].includes(frequency)) {
+      data.due_day = document.getElementById('bl-due-day').value;
+      if (!data.due_day) { UI.toast('Fill in the Due Day of Month','warning'); return; }
+    } else if (frequency==='semimonthly') {
+      data.due_day = document.getElementById('bl-semi-day1').value;
+      data.due_day2 = document.getElementById('bl-semi-day2').value;
+      if (!data.due_day||!data.due_day2) { UI.toast('Fill in both Due Days','warning'); return; }
+    } else if (frequency==='weekly'||frequency==='biweekly') {
+      data.start_date = document.getElementById('bl-start-date').value;
+      if (!data.start_date) { UI.toast('Fill in the Start Date','warning'); return; }
+    } else if (frequency==='custom') {
+      data.start_date = document.getElementById('bl-start-date').value;
+      data.custom_days = document.getElementById('bl-custom-days').value;
+      if (!data.start_date||!data.custom_days) { UI.toast('Fill in Start Date and Repeat Every N Days','warning'); return; }
+    }
     UI.loading(true,'Saving...');
     try{
-      const data = {
-        name, category,
-        vendor: document.getElementById('bl-vendor').value.trim(),
-        due_day: dueDay,
-        amount,
-        frequency: document.getElementById('bl-frequency').value,
-        cash_source_id: document.getElementById('bl-source').value
-      };
       if (editBillerId) {
         await DB.update('paymentLedgerDB', r=>r.id===editBillerId, data);
         UI.toast('Updated ✅','success');
@@ -1956,22 +2055,31 @@
     });
   }
 
+  // Mark as Paid -- "Amount to Pay Now" defaults to the remaining balance
+  // but is editable, so a partial payment (less than Total Amount Due)
+  // keeps the bill open at status 'partial' instead of advancing it.
   function openMarkPaid(billerId) {
     const b = allBillers.find(x=>x.id===billerId); if (!b) return;
     const inst = getCurrentInstance(billerId); if (!inst) return;
     markPaidHistoryId = inst.id;
+    const due = parseFloat(inst.amount_due)||0;
+    const paid = parseFloat(inst.amount_paid)||0;
     document.getElementById('mp-summary').textContent = `${b.name} — ${b.category} (due ${UI.dateStr(inst.due_date)})`;
-    document.getElementById('mp-amount').value = inst.amount;
+    document.getElementById('mp-amount-due').value = due.toFixed(2);
+    document.getElementById('mp-already-paid').textContent = paid>0 ? `Already paid: ${UI.peso(paid)}` : '';
+    document.getElementById('mp-pay-now').value = Math.max(due-paid,0).toFixed(2);
     populateSourceSelect('mp-source', '— Select Source —');
     if (b.cash_source_id) document.getElementById('mp-source').value = b.cash_source_id;
     document.getElementById('mp-date').value = todayStr();
     UI.openModal('mark-paid-modal');
   }
   async function confirmMarkPaid() {
-    const amount = document.getElementById('mp-amount').value;
+    const amountDue = parseFloat(document.getElementById('mp-amount-due').value)||0;
+    const payNow = parseFloat(document.getElementById('mp-pay-now').value)||0;
     const sourceId = document.getElementById('mp-source').value;
     const date = document.getElementById('mp-date').value;
-    if (!amount||!sourceId||!date) { UI.toast('Fill in the required fields','warning'); return; }
+    if (!amountDue||!sourceId||!date) { UI.toast('Fill in the required fields','warning'); return; }
+    if (payNow <= 0) { UI.toast('Amount to pay must be greater than 0','warning'); return; }
     const historyId = markPaidHistoryId;
     const inst = allPaymentHistory.find(h=>h.id===historyId); if (!inst) return;
     const biller = allBillers.find(b=>b.id===inst.biller_id); if (!biller) return;
@@ -1979,13 +2087,16 @@
     try{
       const all = await DB.read('budgetDB', true);
       const entryId = DB.nextId(all,'id','BUD');
-      await DB.insert('budgetDB', { id:entryId, date, type:'expense', category:biller.category, description:biller.name, amount, reference:biller.name, recorded_by:user.username, status:'approved', vendor:biller.vendor, location:'', tin:'', mode_of_payment:'', tax_type:'na', base_price:amount });
-      const amt = parseFloat(amount);
-      await adjustCashSourceBalance(sourceId, -amt);
-      await logCashTransaction({ source_id:sourceId, type:'expense', amount:amt, related_entry_id:entryId, reference:biller.name, description:biller.name, date });
-      await DB.update('paymentLedgerHistoryDB', r=>r.id===historyId, { status:'paid', amount, paid_date:date, linked_entry_id:entryId });
-      await DB.update('paymentLedgerDB', r=>r.id===biller.id, { amount, cash_source_id:sourceId });
-      UI.toast('Marked as paid ✅','success');
+      await DB.insert('budgetDB', { id:entryId, date, type:'expense', category:biller.category, description:biller.name, amount:payNow.toFixed(2), reference:biller.name, recorded_by:user.username, status:'approved', vendor:biller.vendor, location:'', tin:'', mode_of_payment:'', tax_type:'na', base_price:payNow.toFixed(2) });
+      await adjustCashSourceBalance(sourceId, -payNow);
+      await logCashTransaction({ source_id:sourceId, type:'expense', amount:payNow, related_entry_id:entryId, reference:biller.name, description:biller.name, date });
+      const paymentsAll = await DB.read('paymentLedgerPaymentsDB', true);
+      await DB.insert('paymentLedgerPaymentsDB', { id:DB.nextId(paymentsAll,'id','PLP'), history_id:historyId, biller_id:biller.id, date, amount:payNow.toFixed(2), cash_source_id:sourceId, linked_entry_id:entryId, recorded_by:user.username, created_at:todayStr() });
+      const newAmountPaid = (parseFloat(inst.amount_paid)||0) + payNow;
+      const isFullyPaid = newAmountPaid >= amountDue - 0.005;
+      await DB.update('paymentLedgerHistoryDB', r=>r.id===historyId, { amount_due:amountDue.toFixed(2), amount_paid:newAmountPaid.toFixed(2), status: isFullyPaid?'paid':'partial', paid_date: isFullyPaid?date:(inst.paid_date||''), linked_entry_id:entryId });
+      if (isFullyPaid) await DB.update('paymentLedgerDB', r=>r.id===biller.id, { amount:amountDue.toFixed(2), cash_source_id:sourceId });
+      UI.toast(isFullyPaid?'Marked as fully paid ✅':'Partial payment recorded ✅','success');
       UI.closeModal('mark-paid-modal');
       await loadAll();
     }catch(e){UI.toast('Error: '+e.message,'error');}
