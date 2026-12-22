@@ -97,7 +97,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Ref</th><th>Status</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Ref</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="ov-tbody"></tbody>
           </table>
         </div>
@@ -144,7 +144,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sticky-col">Date</th><th>Vendor</th><th>Location</th><th>Category</th><th>Description</th><th>TIN</th><th>Ref/OR #</th><th>Total Amount</th><th>VAT</th><th>NON-VAT</th><th>Base Price</th><th>Mode of Payment</th><th>Status</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Vendor</th><th>Location</th><th>Category</th><th>Description</th><th>TIN</th><th>Ref/OR #</th><th>Total Amount</th><th>VAT</th><th>NON-VAT</th><th>Base Price</th><th>Mode of Payment</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="exp-tbody"></tbody>
           </table>
         </div>
@@ -203,7 +203,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="inc-tbody"></tbody>
           </table>
         </div>
@@ -898,36 +898,6 @@
         ${e.status!=='voided'?`<button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>`:''}
         ${e.status!=='voided'?`<button class="btn btn-warning btn-sm" onclick="openVoidEntry('${e.id}')" data-perm="void">🚫 Void</button>`:''}
         <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="entry-hard-delete">🗑</button>
-      </td>
-    </tr>`;
-  }
-  // Expenses gets its own row renderer (instead of sharing entryRow with
-  // Income/Debts/Overview) since it's the only type with the Vendor/
-  // Location/TIN/Mode of Payment/VAT/Non-VAT/Base Price columns. VAT and
-  // NON-VAT are separate columns (matching a BIR-style Cash Disbursement
-  // Book) -- whichever one wasn't the entry's chosen Tax Type just shows
-  // "—", never both filled in at once.
-  function expenseRow(e){
-    const amt = parseFloat(e.amount)||0;
-    const base = (e.base_price!==undefined && e.base_price!=='') ? parseFloat(e.base_price) : amt;
-    const taxAmt = amt - base;
-    return `<tr>
-      <td class="sticky-col">${e.date}</td>
-      <td>${e.vendor||'—'}</td>
-      <td>${e.location||'—'}</td>
-      <td>${e.category}</td>
-      <td>${e.description}</td>
-      <td>${e.tin||'—'}</td>
-      <td class="mono" style="font-size:11px">${e.reference||'—'}</td>
-      <td><strong style="color:var(--danger)">${UI.peso(amt)}</strong></td>
-      <td>${e.tax_type==='vat' ? UI.peso(taxAmt) : '—'}</td>
-      <td>${e.tax_type==='nonvat' ? UI.peso(taxAmt) : '—'}</td>
-      <td>${UI.peso(base)}</td>
-      <td>${e.mode_of_payment||'—'}</td>
-      <td>${UI.statusBadge(e.status)}</td>
-      <td class="no-print">
-        <button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="delete">🗑</button>
       </td>
     </tr>`;
   }
