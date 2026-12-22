@@ -79,11 +79,17 @@
       </div>
       <div class="grid-2" style="margin-bottom:20px">
         <div class="card">
-          <div class="card-title" style="margin-bottom:16px;color:var(--success)">📈 Income Summary</div>
+          <div class="card-header" style="margin-bottom:16px">
+            <span class="card-title" style="color:var(--success)">📈 Income Summary</span>
+            <a href="#" class="no-print" onclick="openFullBreakdown('income');return false" style="font-size:12px;color:var(--accent)">View All</a>
+          </div>
           <div id="income-breakdown"></div>
         </div>
         <div class="card">
-          <div class="card-title" style="margin-bottom:16px;color:var(--danger)">💸 Expense Summary</div>
+          <div class="card-header" style="margin-bottom:16px">
+            <span class="card-title" style="color:var(--danger)">💸 Expense Summary</span>
+            <a href="#" class="no-print" onclick="openFullBreakdown('expense');return false" style="font-size:12px;color:var(--accent)">View All</a>
+          </div>
           <div id="expense-breakdown"></div>
         </div>
       </div>
@@ -764,6 +770,22 @@
   </div>
 </div>
 
+<!-- Full Income/Expense Breakdown Modal -- Overview's own Income/Expense
+     Summary cards only list the top 5 categories so they don't grow
+     unbounded; "View All" opens this to show every category. -->
+<div class="modal-backdrop" id="breakdown-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="breakdown-modal-title">Full Breakdown</span>
+      <button class="modal-close" onclick="UI.closeModal('breakdown-modal')">✕</button>
+    </div>
+    <div id="breakdown-modal-list" style="max-height:60vh;overflow-y:auto"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('breakdown-modal')">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -813,6 +835,7 @@
   // Defaults used until budgetTaxSettingsDB has its own saved row.
   let taxSettings={ id:null, vat_rate:12, nonvat_rate:3 };
   let ovTrendChart=null, ovExpenseChart=null, ovIncomeChart=null, ovCashChart=null;
+  let ovIncByCat={}, ovExpByCat={};
   let allBillers=[], allPaymentHistory=[], editBillerId=null, markPaidHistoryId=null;
 
   async function loadAll() {
@@ -885,8 +908,11 @@
     const incByCat={}, expByCat={};
     incRows.forEach(e=>{incByCat[e.category]=(incByCat[e.category]||0)+parseFloat(e.amount||0);});
     expRows.forEach(e=>{expByCat[e.category]=(expByCat[e.category]||0)+parseFloat(e.amount||0);});
-    document.getElementById('income-breakdown').innerHTML=Object.keys(incByCat).length?Object.entries(incByCat).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${k}</span><strong style="color:var(--success)">${UI.peso(v)}</strong></div>`).join(''):'<div style="color:var(--text3);text-align:center;padding:20px">No income records</div>';
-    document.getElementById('expense-breakdown').innerHTML=Object.keys(expByCat).length?Object.entries(expByCat).map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${k}</span><strong style="color:var(--danger)">${UI.peso(v)}</strong></div>`).join(''):'<div style="color:var(--text3);text-align:center;padding:20px">No expense records</div>';
+    // Kept around so "View All" can show the complete list without
+    // recomputing it from allEntries.
+    ovIncByCat = incByCat; ovExpByCat = expByCat;
+    renderBreakdownList('income-breakdown', incByCat, 'var(--success)', 5, 'No income records');
+    renderBreakdownList('expense-breakdown', expByCat, 'var(--danger)', 5, 'No expense records');
     // Recent table (last 10)
     document.getElementById('ov-tbody').innerHTML=filtered.slice(0,10).map(e=>entryRow(e)).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3)">No records</td></tr>';
     Auth.applyUIPermissions(user,'budget');
@@ -896,6 +922,23 @@
     renderCategoryChart('ov-expense-chart', ovExpenseChart, c=>ovExpenseChart=c, expByCat, '#ef4444');
     renderCategoryChart('ov-income-chart', ovIncomeChart, c=>ovIncomeChart=c, incByCat, '#10b981');
     renderCashBalanceChart();
+  }
+  // Shared by Income/Expense Summary -- shows only the top N categories
+  // by amount (the rest are still in byCat, just not listed here) so the
+  // card doesn't grow unbounded as more categories get used; "View All"
+  // opens the untruncated list.
+  function renderBreakdownList(elId, byCat, color, limit, emptyMsg) {
+    const sorted = Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
+    const shown = limit ? sorted.slice(0,limit) : sorted;
+    document.getElementById(elId).innerHTML = shown.length
+      ? shown.map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${k}</span><strong style="color:${color}">${UI.peso(v)}</strong></div>`).join('')
+      : `<div style="color:var(--text3);text-align:center;padding:20px">${emptyMsg}</div>`;
+  }
+  function openFullBreakdown(type) {
+    const isIncome = type==='income';
+    document.getElementById('breakdown-modal-title').textContent = isIncome ? '📈 Full Income Breakdown' : '💸 Full Expense Breakdown';
+    renderBreakdownList('breakdown-modal-list', isIncome?ovIncByCat:ovExpByCat, isIncome?'var(--success)':'var(--danger)', null, isIncome?'No income records':'No expense records');
+    UI.openModal('breakdown-modal');
   }
 
   // ---- Low Balance Alert ----
