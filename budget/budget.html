@@ -58,24 +58,10 @@
         <button class="btn btn-primary btn-sm" onclick="openAddEntry()" data-perm="create">+ New Entry</button>
       </div>
       <div id="low-balance-alert"></div>
-      <div class="grid-2" style="margin-bottom:20px">
-        <div class="card">
-          <div class="card-title" style="margin-bottom:16px;color:var(--success)">📈 Income Summary</div>
-          <div id="income-breakdown"></div>
-        </div>
-        <div class="card">
-          <div class="card-title" style="margin-bottom:16px;color:var(--danger)">💸 Expense Summary</div>
-          <div id="expense-breakdown"></div>
-        </div>
-      </div>
 
       <!-- Charts -- Income vs Expense trend (last 6 months) and visual
-           versions of the two breakdowns above + the Cash Ledger, so
+           versions of the two breakdowns below + the Cash Ledger, so
            patterns are easier to spot than scanning numbers alone. -->
-      <div class="card" style="margin-bottom:20px">
-        <div class="card-title" style="margin-bottom:12px">📉 Income vs Expense Trend (Last 6 Months)</div>
-        <div style="position:relative;height:220px"><canvas id="ov-trend-chart"></canvas></div>
-      </div>
       <div class="grid-2" style="margin-bottom:20px">
         <div class="card">
           <div class="card-title" style="margin-bottom:12px">Expense by Category</div>
@@ -84,6 +70,20 @@
         <div class="card">
           <div class="card-title" style="margin-bottom:12px">Income by Category</div>
           <div style="position:relative;height:220px"><canvas id="ov-income-chart"></canvas></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-title" style="margin-bottom:12px">📉 Income vs Expense Trend (Last 6 Months)</div>
+        <div style="position:relative;height:220px"><canvas id="ov-trend-chart"></canvas></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px;color:var(--success)">📈 Income Summary</div>
+          <div id="income-breakdown"></div>
+        </div>
+        <div class="card">
+          <div class="card-title" style="margin-bottom:16px;color:var(--danger)">💸 Expense Summary</div>
+          <div id="expense-breakdown"></div>
         </div>
       </div>
       <div class="card" style="margin-bottom:20px">
