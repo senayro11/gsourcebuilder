@@ -1,2 +1,2 @@
-id|name|category|vendor|due_day|amount|frequency|cash_source_id|status|created_at
+id|name|category|vendor|due_day|amount|frequency|cash_source_id|status|created_at|due_day2|custom_days|start_date
 BILL001|Meralco - Electric bill|Utilities|Meralco|28|200|monthly|CSRC008|inactive|2026-12-22
