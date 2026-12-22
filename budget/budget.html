@@ -109,6 +109,7 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-ghost btn-sm" onclick="openTaxSettings()">⚙️ Tax Settings</button>
           <button class="btn btn-ghost btn-sm" onclick="exportExpensesCsv()">⬇ CSV</button>
           <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
           <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create">+ Expense</button>
@@ -142,7 +143,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sticky-col">Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Reference</th><th>Status</th><th class="no-print"></th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Vendor</th><th>Location</th><th>Category</th><th>Description</th><th>TIN</th><th>Ref/OR #</th><th>Total Amount</th><th>VAT</th><th>NON-VAT</th><th>Base Price</th><th>Mode of Payment</th><th>Status</th><th class="no-print"></th></tr></thead>
             <tbody id="exp-tbody"></tbody>
           </table>
         </div>
@@ -402,11 +403,11 @@
         <input type="text" id="ef-cat" placeholder="Type to search or add a new category..." autocomplete="off" oninput="filterCategorySuggestions()" onfocus="filterCategorySuggestions()">
         <div id="ef-cat-dropdown" class="category-dropdown" style="display:none"></div>
       </div>
-      <div class="form-group"><label>Amount (₱) *</label><input type="number" id="ef-amount" step="0.01"></div>
+      <div class="form-group"><label id="ef-amount-label">Amount (₱) *</label><input type="number" id="ef-amount" step="0.01" oninput="updateBasePrice()"></div>
     </div>
     <div class="form-group"><label>Description *</label><input type="text" id="ef-desc" placeholder="Entry details..."></div>
     <div class="form-row">
-      <div class="form-group"><label>Reference No.</label><input type="text" id="ef-ref" placeholder="OR, Invoice, Receipt #..."></div>
+      <div class="form-group"><label id="ef-ref-label">Reference No.</label><input type="text" id="ef-ref" placeholder="OR, Invoice, Receipt #..."></div>
       <div class="form-group"><label>Status</label>
         <select id="ef-status">
           <option value="approved">Approved</option>
@@ -422,6 +423,41 @@
     <div class="form-group" id="ef-source-group" style="display:none">
       <label>Source Type</label>
       <select id="ef-source"><option value="">— Not linked to a cash source —</option></select>
+    </div>
+    <!-- Expense-only fields: Vendor/Location/TIN/Mode of Payment and the
+         VAT/Non-VAT breakdown. Base Price is never typed directly -- it's
+         derived from Total Amount and Tax Type (see updateBasePrice()),
+         computed once at save time so later changes to the VAT/Non-VAT %
+         in Tax Settings don't retroactively alter past entries. -->
+    <div id="ef-expense-fields" style="display:none">
+      <div class="form-row">
+        <div class="form-group"><label>Vendor</label><input type="text" id="ef-vendor" placeholder="Supplier/payee name..."></div>
+        <div class="form-group"><label>Location</label><input type="text" id="ef-location" placeholder="Where the transaction happened..."></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>TIN</label><input type="text" id="ef-tin" placeholder="000-000-000-000"></div>
+        <div class="form-group"><label>Mode of Payment</label>
+          <select id="ef-payment-mode">
+            <option value="">— Select —</option>
+            <option value="Cash">Cash</option>
+            <option value="Check">Check</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Credit/Debit Card">Credit/Debit Card</option>
+            <option value="GCash">GCash</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Tax Type</label>
+          <select id="ef-tax-type" onchange="updateBasePrice()">
+            <option value="na">N/A</option>
+            <option value="vat">VAT</option>
+            <option value="nonvat">Non-VAT</option>
+          </select>
+        </div>
+        <div class="form-group"><label>Base Price (₱)</label><input type="text" id="ef-base-price" readonly style="background:var(--surface2);color:var(--text2)"></div>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('entry-modal')">Cancel</button>
@@ -554,6 +590,26 @@
   </div>
 </div>
 
+<!-- Tax Settings Modal -- stores VAT%/Non-VAT% used to compute Base Price
+     on new/edited Expense entries. Changing these never recalculates
+     already-saved entries -- see updateBasePrice(). -->
+<div class="modal-backdrop" id="tax-settings-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">⚙️ Tax Settings</span>
+      <button class="modal-close" onclick="UI.closeModal('tax-settings-modal')">✕</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>VAT Rate (%) *</label><input type="number" id="tax-vat-rate" step="0.01"></div>
+      <div class="form-group"><label>Non-VAT Rate (%) *</label><input type="number" id="tax-nonvat-rate" step="0.01"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('tax-settings-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTaxSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -598,16 +654,21 @@
   let allEntries=[], editEntryId=null;
   let allCashSources=[], allCashTransactions=[], editCashSourceId=null, payingDebtId=null;
   let allCategories=[];
+  // Defaults used until budgetTaxSettingsDB has its own saved row.
+  let taxSettings={ id:null, vat_rate:12, nonvat_rate:3 };
   let ovTrendChart=null, ovExpenseChart=null, ovIncomeChart=null, ovCashChart=null;
 
   async function loadAll() {
     UI.loading(true,'Loading financial data...');
     try {
-      [allEntries, allCashSources, allCategories] = await Promise.all([
+      const [entries, sources, categories, taxRows] = await Promise.all([
         DB.read('budgetDB',true),
         DB.read('cashSourcesDB',true),
-        DB.read('budgetCategoriesDB',true)
+        DB.read('budgetCategoriesDB',true),
+        DB.read('budgetTaxSettingsDB',true)
       ]);
+      allEntries = entries; allCashSources = sources; allCategories = categories;
+      if (taxRows.length) taxSettings = { id:taxRows[0].id, vat_rate:taxRows[0].vat_rate, nonvat_rate:taxRows[0].nonvat_rate };
       allEntries.sort((a,b)=>b.date.localeCompare(a.date));
       renderStats();
       loadOverview();
@@ -762,6 +823,36 @@
       </td>
     </tr>`;
   }
+  // Expenses gets its own row renderer (instead of sharing entryRow with
+  // Income/Debts/Overview) since it's the only type with the Vendor/
+  // Location/TIN/Mode of Payment/VAT/Non-VAT/Base Price columns. VAT and
+  // NON-VAT are separate columns (matching a BIR-style Cash Disbursement
+  // Book) -- whichever one wasn't the entry's chosen Tax Type just shows
+  // "—", never both filled in at once.
+  function expenseRow(e){
+    const amt = parseFloat(e.amount)||0;
+    const base = (e.base_price!==undefined && e.base_price!=='') ? parseFloat(e.base_price) : amt;
+    const taxAmt = amt - base;
+    return `<tr>
+      <td class="sticky-col">${e.date}</td>
+      <td>${e.vendor||'—'}</td>
+      <td>${e.location||'—'}</td>
+      <td>${e.category}</td>
+      <td>${e.description}</td>
+      <td>${e.tin||'—'}</td>
+      <td class="mono" style="font-size:11px">${e.reference||'—'}</td>
+      <td><strong style="color:var(--danger)">${UI.peso(amt)}</strong></td>
+      <td>${e.tax_type==='vat' ? UI.peso(taxAmt) : '—'}</td>
+      <td>${e.tax_type==='nonvat' ? UI.peso(taxAmt) : '—'}</td>
+      <td>${UI.peso(base)}</td>
+      <td>${e.mode_of_payment||'—'}</td>
+      <td>${UI.statusBadge(e.status)}</td>
+      <td class="no-print">
+        <button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="delete">🗑</button>
+      </td>
+    </tr>`;
+  }
 
   // Shared by Expenses/Income/Debts -- each tab's own id prefix
   // (exp/inc/debt) names its filter fields, so one function reads
@@ -796,8 +887,11 @@
 
   function renderTypeTable(tbodyId,rows,pagId,page=1){
     const prefix = tbodyId.replace(/-tbody$/,'');
+    const isExpense = prefix==='exp';
+    const rowFn = isExpense ? expenseRow : entryRow;
+    const colspan = isExpense ? 14 : 8;
     const paged=UI.paginate(rows,page,getPerPage(prefix));
-    document.getElementById(tbodyId).innerHTML=paged.rows.map(e=>entryRow(e)).join('')||`<tr><td colspan="8" style="text-align:center;color:var(--text3)">No records</td></tr>`;
+    document.getElementById(tbodyId).innerHTML=paged.rows.map(rowFn).join('')||`<tr><td colspan="${colspan}" style="text-align:center;color:var(--text3)">No records</td></tr>`;
     if(pagId)UI.renderPagination(pagId,paged,p=>renderTypeTable(tbodyId,rows,pagId,p));
     Auth.applyUIPermissions(user,'budget');
   }
@@ -824,7 +918,16 @@
     const header = ['Date','Type','Category','Description','Amount','Reference','Status'];
     return [header, ...rows.map(e => [e.date, e.type, e.category, e.description, e.amount, e.reference||'', e.status])];
   }
-  function exportExpensesCsv(){ downloadCsv(`expenses-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('expense','exp'))); }
+  function exportExpensesCsv(){
+    const header = ['Date','Vendor','Location','Category','Description','TIN','Ref/OR #','Total Amount','VAT','NON-VAT','Base Price','Mode of Payment','Status'];
+    const rows = getFilteredEntries('expense','exp').map(e => {
+      const amt = parseFloat(e.amount)||0;
+      const base = (e.base_price!==undefined && e.base_price!=='') ? parseFloat(e.base_price) : amt;
+      const taxAmt = (amt - base).toFixed(2);
+      return [e.date, e.vendor||'', e.location||'', e.category, e.description, e.tin||'', e.reference||'', e.amount, e.tax_type==='vat'?taxAmt:'', e.tax_type==='nonvat'?taxAmt:'', base.toFixed(2), e.mode_of_payment||'', e.status];
+    });
+    downloadCsv(`expenses-${todayStr()}.csv`, [header, ...rows]);
+  }
   function exportIncomeCsv(){ downloadCsv(`income-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('income','inc'))); }
   function exportDebtsCsv(){ downloadCsv(`debts-${todayStr()}.csv`, entryRowsForExport(getFilteredEntries('debt','debt'))); }
 
@@ -834,6 +937,50 @@
   function toggleEfSourceGroup(){
     const type = document.getElementById('ef-type').value;
     document.getElementById('ef-source-group').style.display = (type==='expense'||type==='income') ? '' : 'none';
+    document.getElementById('ef-expense-fields').style.display = (type==='expense') ? '' : 'none';
+    document.getElementById('ef-ref-label').textContent = (type==='expense') ? 'Ref/OR #' : 'Reference No.';
+    document.getElementById('ef-amount-label').textContent = (type==='expense') ? 'Total Amount (₱) *' : 'Amount (₱) *';
+    if (type==='expense') updateBasePrice();
+  }
+  // Base Price is never typed directly -- VAT Base Price = Total ÷ (1 +
+  // VAT%), Non-VAT the same with Non-VAT%, N/A leaves it equal to Total.
+  // Computed fresh from the CURRENT Tax Settings every time this runs, but
+  // only ever called on input/change while the modal is open -- the saved
+  // value stays whatever it was at that moment, so changing the % later
+  // doesn't retroactively alter past entries.
+  function updateBasePrice(){
+    const amount = parseFloat(document.getElementById('ef-amount').value) || 0;
+    const taxType = document.getElementById('ef-tax-type').value;
+    let base = amount;
+    if (taxType === 'vat') base = amount / (1 + (parseFloat(taxSettings.vat_rate)||0)/100);
+    else if (taxType === 'nonvat') base = amount / (1 + (parseFloat(taxSettings.nonvat_rate)||0)/100);
+    document.getElementById('ef-base-price').value = base.toFixed(2);
+  }
+  function openTaxSettings(){
+    document.getElementById('tax-vat-rate').value = taxSettings.vat_rate;
+    document.getElementById('tax-nonvat-rate').value = taxSettings.nonvat_rate;
+    UI.openModal('tax-settings-modal');
+  }
+  async function saveTaxSettings(){
+    const vat = document.getElementById('tax-vat-rate').value;
+    const nonvat = document.getElementById('tax-nonvat-rate').value;
+    if (vat===''||nonvat===''){UI.toast('Fill in the required fields','warning');return;}
+    UI.loading(true,'Saving...');
+    try{
+      if (taxSettings.id) {
+        await DB.update('budgetTaxSettingsDB', r=>r.id===taxSettings.id, { vat_rate:vat, nonvat_rate:nonvat });
+      } else {
+        const rows = await DB.read('budgetTaxSettingsDB', true);
+        const id = DB.nextId(rows,'id','TAXSET');
+        await DB.insert('budgetTaxSettingsDB', { id, vat_rate:vat, nonvat_rate:nonvat, updated_at:new Date().toISOString().split('T')[0] });
+        taxSettings.id = id;
+      }
+      taxSettings.vat_rate = vat; taxSettings.nonvat_rate = nonvat;
+      UI.toast('Tax settings saved ✅','success');
+      UI.closeModal('tax-settings-modal');
+      if (document.getElementById('ef-expense-fields').style.display !== 'none') updateBasePrice();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
   }
   // Category stays a free-text field (typing a brand-new value is how a
   // category gets "added" -- there's no separate categories list to
@@ -962,8 +1109,10 @@
     editEntryId=null;
     document.getElementById('ef-type').value=type||'expense';
     document.getElementById('ef-date').value=new Date().toISOString().split('T')[0];
-    ['ef-cat','ef-amount','ef-desc','ef-ref'].forEach(id=>document.getElementById(id).value='');
+    ['ef-cat','ef-amount','ef-desc','ef-ref','ef-vendor','ef-location','ef-tin'].forEach(id=>document.getElementById(id).value='');
     document.getElementById('ef-status').value='approved';
+    document.getElementById('ef-payment-mode').value='';
+    document.getElementById('ef-tax-type').value='na';
     populateSourceSelect('ef-source', '— Not linked to a cash source —');
     document.getElementById('ef-source').value='';
     toggleEfSourceGroup();
@@ -982,6 +1131,11 @@
     document.getElementById('ef-desc').value=e.description;
     document.getElementById('ef-ref').value=e.reference||'';
     document.getElementById('ef-status').value=e.status;
+    document.getElementById('ef-vendor').value=e.vendor||'';
+    document.getElementById('ef-location').value=e.location||'';
+    document.getElementById('ef-tin').value=e.tin||'';
+    document.getElementById('ef-payment-mode').value=e.mode_of_payment||'';
+    document.getElementById('ef-tax-type').value=e.tax_type||'na';
     populateSourceSelect('ef-source', '— Not linked to a cash source —');
     // Re-fetch fresh (not allCashTransactions, which may be stale/unloaded
     // if the Cash Monitoring tab hasn't been visited yet this session) so
@@ -991,6 +1145,11 @@
     const linked = allTx.find(t=>t.related_entry_id===id);
     document.getElementById('ef-source').value = linked ? linked.source_id : '';
     toggleEfSourceGroup();
+    // Show the Base Price as it was actually saved, not recomputed against
+    // the current Tax Settings -- updateBasePrice() (called above by
+    // toggleEfSourceGroup) already overwrote it, so set it back here.
+    // Editing Amount/Tax Type afterward recalculates it live as normal.
+    document.getElementById('ef-base-price').value = e.base_price || e.amount || '';
     populateCategoryDatalist();
     document.getElementById('entry-modal-title').textContent='✏️ Edit Entry';
     UI.openModal('entry-modal');
@@ -1002,6 +1161,18 @@
     UI.loading(true,'Saving...');
     try{
       const data={type,date,category:cat,description:desc,amount,reference:document.getElementById('ef-ref').value,recorded_by:user.username,status:document.getElementById('ef-status').value};
+      // Vendor/Location/TIN/Mode of Payment/Tax Type/Base Price only apply
+      // to Expenses. Base Price is read from the (already-computed,
+      // read-only) field as-is -- it's not recalculated here, so editing an
+      // old entry without touching Amount/Tax Type keeps its original value.
+      if (type==='expense') {
+        data.vendor = document.getElementById('ef-vendor').value.trim();
+        data.location = document.getElementById('ef-location').value.trim();
+        data.tin = document.getElementById('ef-tin').value.trim();
+        data.mode_of_payment = document.getElementById('ef-payment-mode').value;
+        data.tax_type = document.getElementById('ef-tax-type').value;
+        data.base_price = document.getElementById('ef-base-price').value || amount;
+      }
       let entryId=editEntryId;
       if(editEntryId){
         await DB.update('budgetDB',r=>r.id===editEntryId,data);
