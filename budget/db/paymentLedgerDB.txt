@@ -1,1 +1,2 @@
 id|name|category|vendor|due_day|amount|frequency|cash_source_id|status|created_at
+BILL001|Meralco - Electric bill|Utilities|Meralco|28|2000|monthly||active|2026-12-22
