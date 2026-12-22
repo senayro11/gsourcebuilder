@@ -361,7 +361,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th class="sticky-col">Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th></tr></thead>
+            <thead><tr><th class="sticky-col">Date</th><th>Source</th><th>Type</th><th>Amount</th><th>Related</th><th>Reference</th><th>Description</th><th class="no-print">Actions</th></tr></thead>
             <tbody id="cash-tx-tbody"></tbody>
           </table>
         </div>
@@ -630,6 +630,28 @@
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('void-entry-modal')">Cancel</button>
       <button class="btn btn-warning" onclick="confirmVoidEntry()">Void Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- Void Cash Transaction Modal -- standalone Cash In/Out/Transfer rows
+     only (ones with no related_entry_id -- a transaction tied to an
+     Expense/Income/Debt entry is voided from that entry's own tab, and
+     this row reflects it automatically). Voiding a Transfer leg finds and
+     voids its paired other leg too, so a transfer never ends up half-void. -->
+<div class="modal-backdrop" id="void-cashtx-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🚫 Void Transaction</span>
+      <button class="modal-close" onclick="UI.closeModal('void-cashtx-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      This reverses the balance change and marks the transaction as voided instead of deleting it. If this is one leg of a Transfer, the other leg is voided too.
+    </p>
+    <div class="form-group"><label>Void Reason *</label><input type="text" id="void-cashtx-reason" placeholder="e.g. Recorded in error..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('void-cashtx-modal')">Cancel</button>
+      <button class="btn btn-warning" onclick="confirmVoidCashTx()">Void Transaction</button>
     </div>
   </div>
 </div>
@@ -1367,6 +1389,66 @@
     const linkedIds = new Set(linked.map(t=>t.id));
     await DB.write('cashTransactionsDB', all.filter(t=>!linkedIds.has(t.id)), 'Reverse linked transactions');
   }
+  // A Transfer records two rows (transfer_out on the source, transfer_in
+  // on the destination) for one real-world event -- find the other leg so
+  // Void/Delete always acts on both, never leaving one half-reversed.
+  function findTransferPair(t, all) {
+    if (t.type!=='transfer_out' && t.type!=='transfer_in') return null;
+    return all.find(o=>o.id!==t.id && (o.type==='transfer_out'||o.type==='transfer_in') &&
+      o.source_id===t.related_source_id && o.related_source_id===t.source_id &&
+      parseFloat(o.amount)===parseFloat(t.amount) && o.date===t.date);
+  }
+  // Void/Delete on Transaction History only ever applies to standalone
+  // Cash In/Out/Transfer rows (no related_entry_id) -- a transaction tied
+  // to an Expense/Income/Debt entry is voided/deleted from that entry's
+  // own tab instead, and this table just reflects it.
+  let voidCashTxId = null;
+  function openVoidCashTx(id){
+    voidCashTxId = id;
+    document.getElementById('void-cashtx-reason').value = '';
+    UI.openModal('void-cashtx-modal');
+  }
+  async function confirmVoidCashTx(){
+    const reason = document.getElementById('void-cashtx-reason').value.trim();
+    if (!reason) { UI.toast('Void reason is required','error'); return; }
+    const id = voidCashTxId;
+    UI.loading(true);
+    try{
+      const all = await DB.read('cashTransactionsDB', true);
+      const t = all.find(r=>r.id===id);
+      if (!t) throw new Error('Transaction not found');
+      const pair = findTransferPair(t, all);
+      const toVoid = pair ? [t, pair] : [t];
+      for (const row of toVoid) {
+        await adjustCashSourceBalance(row.source_id, reversalDelta(row));
+        await DB.update('cashTransactionsDB', r=>r.id===row.id, { voided:'true', void_reason:reason, voided_by:user.username, voided_at:todayStr() });
+      }
+      UI.toast(pair?'Transfer voided (both legs)':'Transaction voided','success');
+      UI.closeModal('void-cashtx-modal');
+      await loadAll(); await loadCashMonitoring();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+  async function deleteCashTx(id){
+    UI.confirm('Permanently delete this transaction? This cannot be undone.', async()=>{
+      UI.loading(true);
+      try{
+        const all = await DB.read('cashTransactionsDB', true);
+        const t = all.find(r=>r.id===id);
+        if (!t) throw new Error('Transaction not found');
+        const pair = findTransferPair(t, all);
+        const toDelete = pair ? [t, pair] : [t];
+        for (const row of toDelete) {
+          if (row.voided!=='true') await adjustCashSourceBalance(row.source_id, reversalDelta(row));
+        }
+        const ids = new Set(toDelete.map(r=>r.id));
+        await DB.write('cashTransactionsDB', all.filter(r=>!ids.has(r.id)), 'Delete cash transaction(s)');
+        UI.toast('Deleted','success');
+        await loadAll(); await loadCashMonitoring();
+      }catch(e){UI.toast('Error: '+e.message,'error');}
+      UI.loading(false);
+    });
+  }
   // Fills any <select id="elId"> with the current Source Types -- shared
   // by every modal/filter that needs to pick one (Entry, Cash In/Out,
   // Transfer, Debt Payment, Transaction History filter).
@@ -1550,14 +1632,20 @@
   function cashTxRow(t) {
     const isCredit = t.type==='cash_in'||t.type==='transfer_in'||t.type==='income';
     const related = t.related_source_id ? cashSourceName(t.related_source_id) : (t.related_entry_id ? `Entry ${t.related_entry_id}` : '—');
+    const voided = t.voided==='true';
+    const standalone = !t.related_entry_id;
     return `<tr>
       <td class="sticky-col">${UI.dateStr(t.date)}</td>
       <td>${cashSourceName(t.source_id)}</td>
-      <td><span class="badge ${CASH_TX_COLORS[t.type]||'badge-gray'}">${CASH_TX_LABELS[t.type]||t.type}</span></td>
-      <td><strong style="color:${isCredit?'var(--success)':'var(--danger)'}">${isCredit?'+':'-'}${UI.peso(t.amount)}</strong></td>
+      <td><span class="badge ${CASH_TX_COLORS[t.type]||'badge-gray'}">${CASH_TX_LABELS[t.type]||t.type}</span>${voided?' <span class="badge badge-danger">VOIDED</span>':''}</td>
+      <td><strong style="color:${isCredit?'var(--success)':'var(--danger)'}${voided?';text-decoration:line-through;opacity:.6':''}">${isCredit?'+':'-'}${UI.peso(t.amount)}</strong></td>
       <td>${related}</td>
       <td class="mono" style="font-size:11px">${t.reference||'—'}</td>
       <td>${t.description||'—'}</td>
+      <td class="no-print">
+        ${standalone&&!voided?`<button class="btn btn-warning btn-sm" onclick="openVoidCashTx('${t.id}')" data-perm="void">🚫 Void</button>`:''}
+        ${standalone?`<button class="btn btn-danger btn-sm" onclick="deleteCashTx('${t.id}')" data-perm="entry-hard-delete">🗑</button>`:''}
+      </td>
     </tr>`;
   }
   function getFilteredCashTransactions() {
@@ -1575,15 +1663,15 @@
   function filterCashTransactions(page=1) {
     const rows = getFilteredCashTransactions();
     const paged = UI.paginate(rows, page, getPerPage('cash-tx'));
-    document.getElementById('cash-tx-tbody').innerHTML = paged.rows.map(cashTxRow).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No transactions yet</td></tr>';
+    document.getElementById('cash-tx-tbody').innerHTML = paged.rows.map(cashTxRow).join('') || '<tr><td colspan="8" style="text-align:center;color:var(--text3)">No transactions yet</td></tr>';
     UI.renderPagination('cash-tx-pagination', paged, p=>filterCashTransactions(p));
   }
   function exportCashTransactionsCsv() {
-    const header = ['Date','Source','Type','Amount','Related','Reference','Description'];
+    const header = ['Date','Source','Type','Amount','Related','Reference','Description','Status'];
     const rows = getFilteredCashTransactions().map(t => {
       const isCredit = t.type==='cash_in'||t.type==='transfer_in'||t.type==='income';
       const related = t.related_source_id ? cashSourceName(t.related_source_id) : (t.related_entry_id ? `Entry ${t.related_entry_id}` : '');
-      return [t.date, cashSourceName(t.source_id), CASH_TX_LABELS[t.type]||t.type, `${isCredit?'+':'-'}${t.amount}`, related, t.reference||'', t.description||''];
+      return [t.date, cashSourceName(t.source_id), CASH_TX_LABELS[t.type]||t.type, `${isCredit?'+':'-'}${t.amount}`, related, t.reference||'', t.description||'', t.voided==='true'?'Voided':''];
     });
     downloadCsv(`cash-transactions-${todayStr()}.csv`, [header, ...rows]);
   }
