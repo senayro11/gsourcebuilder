@@ -567,7 +567,7 @@ const UI = (() => {
       const sys = SYSTEMS[currentSystem];
       html += `<div class="nav-group">
         <div class="nav-group-label">${sys ? sys.name : currentSystem}</div>
-        ${tabs.map((t, i) => `<div class="nav-item${i === 0 ? ' active' : ''}" data-tab="${t.id}"${t.perm ? ` data-perm="${t.perm}"` : ''} onclick="switchTab('${t.id}',this)"><span class="nav-icon">${t.icon}</span>${t.label}</div>`).join('')}
+        ${tabs.map((t, i) => `<div class="nav-item${i === 0 ? ' active' : ''}" data-tab="${t.id}"${t.perm ? ` data-perm="${t.perm}"` : ''} onclick="switchTab('${t.id}',this)"><span class="nav-icon">${t.icon}</span>${t.label}<span id="${t.id}-badge" class="badge badge-danger" style="display:none;margin-left:4px"></span></div>`).join('')}
       </div>`;
     }
 

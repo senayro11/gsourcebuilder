@@ -1,0 +1,1 @@
+id|name|category|vendor|due_day|amount|frequency|cash_source_id|status|created_at
