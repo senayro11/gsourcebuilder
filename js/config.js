@@ -28,9 +28,16 @@ const ROLE_LEVELS = { guest: 1, ojt: 2, staff: 3, admin: 4, superadmin: 5 };
 
 // Permissions per role per system
 // 'manage_users' = can add/edit/delete users WITHIN their own system only
+// 'void' = can cancel a transaction while keeping it on record (voiding a
+// POS sale, voiding a Budget entry or cash transaction) -- distinct from
+// 'delete', which permanently removes a row and stays admin-level for
+// everything else (Products, Cash Sources, Categories). The matching
+// hard-delete buttons for transactions use a `data-perm` value that's
+// never listed in this file for any role, so only superadmin (which
+// bypasses this table entirely in hasPermission()) can ever see them.
 const PERMISSIONS = {
   pos: {
-    admin:  ['view','create','edit','delete','reports','settings','adjust','manage_users','timein'],
+    admin:  ['view','create','edit','delete','reports','settings','adjust','manage_users','timein','void'],
     staff:  ['view','create','timein'],
     ojt:    ['view','timein'],
     guest:  ['view']
@@ -48,7 +55,7 @@ const PERMISSIONS = {
     guest:  []
   },
   budget: {
-    admin:  ['view','create','edit','delete','reports','settings','approve','manage_users'],
+    admin:  ['view','create','edit','delete','reports','settings','approve','manage_users','void'],
     staff:  ['view','create'],
     ojt:    ['view'],
     guest:  []

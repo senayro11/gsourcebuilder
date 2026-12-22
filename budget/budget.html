@@ -133,6 +133,7 @@
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
+            <option value="voided">Voided</option>
           </select>
           <div class="search-bar" style="flex:1;min-width:0">
             <span>🔍</span>
@@ -191,6 +192,7 @@
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
+            <option value="voided">Voided</option>
           </select>
           <div class="search-bar" style="flex:1;min-width:0">
             <span>🔍</span>
@@ -249,6 +251,7 @@
             <option value="pending">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="paid">Paid</option>
+            <option value="voided">Voided</option>
           </select>
           <div class="search-bar" style="flex:1;min-width:0">
             <span>🔍</span>
@@ -610,6 +613,27 @@
   </div>
 </div>
 
+<!-- Void Entry Modal -- unlike Delete, voiding keeps the entry on record
+     (status='voided', shown with a badge in the table) instead of
+     removing it, and requires a reason for the audit trail. Any linked
+     cash transaction is still reversed the same way Delete does. -->
+<div class="modal-backdrop" id="void-entry-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🚫 Void Entry</span>
+      <button class="modal-close" onclick="UI.closeModal('void-entry-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      This marks the entry as voided instead of deleting it -- it stays on record, excluded from totals, and can no longer be edited. Any linked cash source balance is reversed.
+    </p>
+    <div class="form-group"><label>Void Reason *</label><input type="text" id="void-reason" placeholder="e.g. Duplicate entry, wrong amount..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('void-entry-modal')">Cancel</button>
+      <button class="btn btn-warning" onclick="confirmVoidEntry()">Void Entry</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -703,8 +727,8 @@
     let filtered = allEntries;
     if (month) filtered = filtered.filter(e=>e.date.startsWith(month));
     // Income breakdown
-    const incRows = filtered.filter(e=>e.type==='income');
-    const expRows = filtered.filter(e=>e.type==='expense');
+    const incRows = filtered.filter(e=>e.type==='income'&&e.status!=='voided');
+    const expRows = filtered.filter(e=>e.type==='expense'&&e.status!=='voided');
     const incByCat={}, expByCat={};
     incRows.forEach(e=>{incByCat[e.category]=(incByCat[e.category]||0)+parseFloat(e.amount||0);});
     expRows.forEach(e=>{expByCat[e.category]=(expByCat[e.category]||0)+parseFloat(e.amount||0);});
@@ -817,9 +841,41 @@
       <td class="mono" style="font-size:11px">${e.reference||'—'}</td>
       <td>${UI.statusBadge(e.status)}</td>
       <td class="no-print">
-        <button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>
+        ${e.status!=='voided'?`<button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>`:''}
         ${e.type==='debt'&&e.status==='pending'?`<button class="btn btn-success btn-sm" onclick="markPaid('${e.id}')" data-perm="approve">✅ Paid</button>`:''}
-        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="delete">🗑</button>
+        ${e.status!=='voided'?`<button class="btn btn-warning btn-sm" onclick="openVoidEntry('${e.id}')" data-perm="void">🚫 Void</button>`:''}
+        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="entry-hard-delete">🗑</button>
+      </td>
+    </tr>`;
+  }
+  // Expenses gets its own row renderer (instead of sharing entryRow with
+  // Income/Debts/Overview) since it's the only type with the Vendor/
+  // Location/TIN/Mode of Payment/VAT/Non-VAT/Base Price columns. VAT and
+  // NON-VAT are separate columns (matching a BIR-style Cash Disbursement
+  // Book) -- whichever one wasn't the entry's chosen Tax Type just shows
+  // "—", never both filled in at once.
+  function expenseRow(e){
+    const amt = parseFloat(e.amount)||0;
+    const base = (e.base_price!==undefined && e.base_price!=='') ? parseFloat(e.base_price) : amt;
+    const taxAmt = amt - base;
+    return `<tr>
+      <td class="sticky-col">${e.date}</td>
+      <td>${e.vendor||'—'}</td>
+      <td>${e.location||'—'}</td>
+      <td>${e.category}</td>
+      <td>${e.description}</td>
+      <td>${e.tin||'—'}</td>
+      <td class="mono" style="font-size:11px">${e.reference||'—'}</td>
+      <td><strong style="color:var(--danger)">${UI.peso(amt)}</strong></td>
+      <td>${e.tax_type==='vat' ? UI.peso(taxAmt) : '—'}</td>
+      <td>${e.tax_type==='nonvat' ? UI.peso(taxAmt) : '—'}</td>
+      <td>${UI.peso(base)}</td>
+      <td>${e.mode_of_payment||'—'}</td>
+      <td>${UI.statusBadge(e.status)}</td>
+      <td class="no-print">
+        ${e.status!=='voided'?`<button class="btn btn-ghost btn-sm" onclick="editEntry('${e.id}')" data-perm="edit">✏️</button>`:''}
+        ${e.status!=='voided'?`<button class="btn btn-warning btn-sm" onclick="openVoidEntry('${e.id}')" data-perm="void">🚫 Void</button>`:''}
+        <button class="btn btn-danger btn-sm" onclick="deleteEntry('${e.id}')" data-perm="entry-hard-delete">🗑</button>
       </td>
     </tr>`;
   }
@@ -1238,6 +1294,28 @@
       catch(e){UI.toast('Error: '+e.message,'error');}
       UI.loading(false);
     });
+  }
+
+  let voidEntryId = null;
+  function openVoidEntry(id){
+    voidEntryId = id;
+    document.getElementById('void-reason').value = '';
+    UI.openModal('void-entry-modal');
+  }
+  async function confirmVoidEntry(){
+    const reason = document.getElementById('void-reason').value.trim();
+    if (!reason) { UI.toast('Void reason is required','error'); return; }
+    const id = voidEntryId;
+    UI.loading(true);
+    try{
+      await reverseLinkedCashTransactions(id);
+      await DB.update('budgetDB', r=>r.id===id, { status:'voided', void_reason:reason, voided_by:user.username, voided_at:todayStr() });
+      UI.toast('Entry voided','success');
+      UI.closeModal('void-entry-modal');
+      await loadAll();
+    }
+    catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
   }
 
   // ====================================================================
