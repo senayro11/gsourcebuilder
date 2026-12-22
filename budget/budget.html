@@ -770,22 +770,6 @@
   </div>
 </div>
 
-<!-- Full Income/Expense Breakdown Modal -- Overview's own Income/Expense
-     Summary cards only list the top 5 categories so they don't grow
-     unbounded; "View All" opens this to show every category. -->
-<div class="modal-backdrop" id="breakdown-modal">
-  <div class="modal">
-    <div class="modal-header">
-      <span class="modal-title" id="breakdown-modal-title">Full Breakdown</span>
-      <button class="modal-close" onclick="UI.closeModal('breakdown-modal')">✕</button>
-    </div>
-    <div id="breakdown-modal-list" style="max-height:60vh;overflow-y:auto"></div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="UI.closeModal('breakdown-modal')">Close</button>
-    </div>
-  </div>
-</div>
-
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -934,11 +918,13 @@
       ? shown.map(([k,v])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${k}</span><strong style="color:${color}">${UI.peso(v)}</strong></div>`).join('')
       : `<div style="color:var(--text3);text-align:center;padding:20px">${emptyMsg}</div>`;
   }
+  // "View All" on Income/Expense Summary just jumps to that tab's own
+  // full table (with its own filters/search) rather than showing a
+  // second, separate list of the same category totals.
   function openFullBreakdown(type) {
-    const isIncome = type==='income';
-    document.getElementById('breakdown-modal-title').textContent = isIncome ? '📈 Full Income Breakdown' : '💸 Full Expense Breakdown';
-    renderBreakdownList('breakdown-modal-list', isIncome?ovIncByCat:ovExpByCat, isIncome?'var(--success)':'var(--danger)', null, isIncome?'No income records':'No expense records');
-    UI.openModal('breakdown-modal');
+    const tabId = type==='income' ? 'tab-income' : 'tab-expenses';
+    const navEl = document.querySelector(`#sidebar-nav .nav-item[data-tab="${tabId}"]`);
+    switchTab(tabId, navEl);
   }
 
   // ---- Low Balance Alert ----
