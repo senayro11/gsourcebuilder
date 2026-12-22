@@ -394,19 +394,21 @@
         <button class="btn btn-primary btn-sm" onclick="openAddBiller()" data-perm="create">+ Add Biller</button>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
-        <div class="search-bar" style="flex:1;min-width:0">
-          <span>🔍</span>
-          <input type="text" id="pl-search" placeholder="Search billers..." oninput="renderPaymentLedger()">
+        <div style="display:flex;gap:8px;margin-left:auto">
+          <select id="pl-filter-status" onchange="renderPaymentLedger()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <option value="">All Status</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="due_soon">Due Soon</option>
+            <option value="overdue">Overdue</option>
+            <option value="partial">Partial</option>
+            <option value="paid">Paid</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          <div class="search-bar" style="flex:1;min-width:0">
+            <span>🔍</span>
+            <input type="text" id="pl-search" placeholder="Search billers..." oninput="renderPaymentLedger()">
+          </div>
         </div>
-        <select id="pl-filter-status" onchange="renderPaymentLedger()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
-          <option value="">All Status</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="due_soon">Due Soon</option>
-          <option value="overdue">Overdue</option>
-          <option value="partial">Partial</option>
-          <option value="paid">Paid</option>
-          <option value="inactive">Inactive</option>
-        </select>
       </div>
       <div class="card">
         <div class="table-wrap">
