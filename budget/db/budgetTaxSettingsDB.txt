@@ -1,2 +1,2 @@
 id|vat_rate|nonvat_rate|updated_at
-TAXSET001|10|3|2026-12-22
+TAXSET001|10.71|3|2026-12-22
