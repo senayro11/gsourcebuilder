@@ -1,2 +1,1 @@
 id|source_id|type|amount|related_source_id|related_entry_id|reference|description|date|recorded_by|created_at
-CTX001|CSRC008|income|5000||BUD005||Gff|2026-12-22|superadmin|2026-12-22
