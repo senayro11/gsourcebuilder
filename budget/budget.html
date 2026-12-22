@@ -58,6 +58,7 @@
         <button class="btn btn-primary btn-sm" onclick="openAddEntry()" data-perm="create">+ New Entry</button>
       </div>
       <div id="low-balance-alert"></div>
+      <div id="payment-ledger-alert"></div>
 
       <!-- Charts -- Income vs Expense trend (last 6 months) and visual
            versions of the two breakdowns below + the Cash Ledger, so
@@ -380,6 +381,41 @@
         </div>
       </div>
     </div>
+
+    <!-- Payment Ledger -- recurring bills (Meralco, rent, insurance...)
+         each with a due day and frequency. One row per active biller,
+         joined with its current period's payment instance (auto-generated
+         on load); past instances stay in paymentLedgerHistoryDB for
+         history. Marking one Paid creates a real Expense entry + Cash
+         Monitoring transaction, same as recording it manually would. -->
+    <div class="tab-pane" id="tab-payment-ledger">
+      <div class="page-header-row no-print" style="margin-bottom:12px">
+        <div class="page-header"><h1 style="font-size:20px">💳 Payment Ledger</h1></div>
+        <button class="btn btn-primary btn-sm" onclick="openAddBiller()" data-perm="create">+ Add Biller</button>
+      </div>
+      <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
+        <div class="search-bar" style="flex:1;min-width:0">
+          <span>🔍</span>
+          <input type="text" id="pl-search" placeholder="Search billers..." oninput="renderPaymentLedger()">
+        </div>
+        <select id="pl-filter-status" onchange="renderPaymentLedger()" style="padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+          <option value="">All Status</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="due_soon">Due Soon</option>
+          <option value="overdue">Overdue</option>
+          <option value="paid">Paid</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th class="sticky-col">Biller</th><th>Category</th><th>Vendor</th><th>Due Date</th><th>Amount</th><th>Status</th><th class="no-print">Actions</th></tr></thead>
+            <tbody id="pl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -656,6 +692,62 @@
   </div>
 </div>
 
+<!-- Add/Edit Biller Modal -->
+<div class="modal-backdrop" id="biller-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="biller-modal-title">+ Add Biller</span>
+      <button class="modal-close" onclick="UI.closeModal('biller-modal')">✕</button>
+    </div>
+    <div class="form-group"><label>Biller Name *</label><input type="text" id="bl-name" placeholder="e.g. Meralco - Electric Bill"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Category *</label><input type="text" id="bl-category" list="bl-category-list" placeholder="e.g. Utilities"><datalist id="bl-category-list"></datalist></div>
+      <div class="form-group"><label>Vendor</label><input type="text" id="bl-vendor" placeholder="e.g. Meralco"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Due Day of Month *</label><input type="number" id="bl-due-day" min="1" max="31" placeholder="e.g. 15"></div>
+      <div class="form-group"><label>Frequency *</label>
+        <select id="bl-frequency">
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="annual">Annual</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Default Amount (₱) *</label><input type="number" id="bl-amount" step="0.01" placeholder="0.00"></div>
+      <div class="form-group"><label>Cash Source</label><select id="bl-source"><option value="">— Optional —</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('biller-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBiller()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mark as Paid Modal -- amount is editable since recurring bills (e.g.
+     Meralco) vary month to month; confirming creates a real Budget
+     Expense entry + Cash Monitoring transaction, same as recording it
+     manually would, and updates this biller's default amount. -->
+<div class="modal-backdrop" id="mark-paid-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">💰 Mark as Paid</span>
+      <button class="modal-close" onclick="UI.closeModal('mark-paid-modal')">✕</button>
+    </div>
+    <div id="mp-summary" style="font-size:13px;color:var(--text2);margin-bottom:12px"></div>
+    <div class="form-group"><label>Amount Paid (₱) *</label><input type="number" id="mp-amount" step="0.01"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Cash Source *</label><select id="mp-source"></select></div>
+      <div class="form-group"><label>Date Paid *</label><input type="date" id="mp-date"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('mark-paid-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmMarkPaid()">Confirm Payment</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast-container"></div>
 <div id="loading-overlay" class="loading-overlay"><div class="spinner"></div><div>Loading...</div></div>
 
@@ -677,7 +769,8 @@
     { id:'tab-income',   icon:'📈', label:'Income' },
     { id:'tab-debts',    icon:'📝', label:'Debts/Payables' },
     { id:'tab-cash',     icon:'💵', label:'Cash Monitoring' },
-    { id:'tab-transactions', icon:'🧾', label:'Transaction History' }
+    { id:'tab-transactions', icon:'🧾', label:'Transaction History' },
+    { id:'tab-payment-ledger', icon:'💳', label:'Payment Ledger' }
   ];
   function switchTab(tabId, el) {
     document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active'));
@@ -689,6 +782,7 @@
     if (tabId==='tab-income') filterIncome();
     if (tabId==='tab-debts') filterDebts();
     if (tabId==='tab-cash' || tabId==='tab-transactions') loadCashMonitoring();
+    if (tabId==='tab-payment-ledger') renderPaymentLedger();
     sessionStorage.setItem('budget_last_tab', tabId);
   }
   UI.buildNavbar(user,'Budget & Finance');
@@ -703,21 +797,27 @@
   // Defaults used until budgetTaxSettingsDB has its own saved row.
   let taxSettings={ id:null, vat_rate:12, nonvat_rate:3 };
   let ovTrendChart=null, ovExpenseChart=null, ovIncomeChart=null, ovCashChart=null;
+  let allBillers=[], allPaymentHistory=[], editBillerId=null, markPaidHistoryId=null;
 
   async function loadAll() {
     UI.loading(true,'Loading financial data...');
     try {
-      const [entries, sources, categories, taxRows] = await Promise.all([
+      const [entries, sources, categories, taxRows, billers, history] = await Promise.all([
         DB.read('budgetDB',true),
         DB.read('cashSourcesDB',true),
         DB.read('budgetCategoriesDB',true),
-        DB.read('budgetTaxSettingsDB',true)
+        DB.read('budgetTaxSettingsDB',true),
+        DB.read('paymentLedgerDB',true),
+        DB.read('paymentLedgerHistoryDB',true)
       ]);
       allEntries = entries; allCashSources = sources; allCategories = categories;
+      allBillers = billers; allPaymentHistory = history;
       if (taxRows.length) taxSettings = { id:taxRows[0].id, vat_rate:taxRows[0].vat_rate, nonvat_rate:taxRows[0].nonvat_rate };
       allEntries.sort((a,b)=>b.date.localeCompare(a.date));
+      await generatePendingInstances();
       renderStats();
       loadOverview();
+      updatePaymentLedgerBadge();
       // loadAll() runs after every entry add/edit/delete/debt-payment, but
       // only ever re-rendered Overview's own widgets -- whichever of
       // Expenses/Income/Debts the user was actually looking at kept
@@ -727,6 +827,7 @@
       if (document.getElementById('tab-expenses')?.classList.contains('active')) filterExpenses();
       if (document.getElementById('tab-income')?.classList.contains('active')) filterIncome();
       if (document.getElementById('tab-debts')?.classList.contains('active')) filterDebts();
+      if (document.getElementById('tab-payment-ledger')?.classList.contains('active')) renderPaymentLedger();
     } catch(e){UI.toast('Error: '+e.message,'error');}
     UI.loading(false);
   }
@@ -760,6 +861,7 @@
     document.getElementById('ov-tbody').innerHTML=filtered.slice(0,10).map(e=>entryRow(e)).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3)">No records</td></tr>';
     Auth.applyUIPermissions(user,'budget');
     renderLowBalanceAlert();
+    renderPaymentLedgerAlert();
     renderTrendChart();
     renderCategoryChart('ov-expense-chart', ovExpenseChart, c=>ovExpenseChart=c, expByCat, '#ef4444');
     renderCategoryChart('ov-income-chart', ovIncomeChart, c=>ovIncomeChart=c, incByCat, '#10b981');
@@ -1644,6 +1746,250 @@
       return [t.date, cashSourceName(t.source_id), CASH_TX_LABELS[t.type]||t.type, `${isCredit?'+':'-'}${t.amount}`, related, t.reference||'', t.description||'', t.voided==='true'?'Voided':''];
     });
     downloadCsv(`cash-transactions-${todayStr()}.csv`, [header, ...rows]);
+  }
+
+  // ====================================================================
+  // Payment Ledger -- recurring bills (Meralco, rent, insurance...), each
+  // with a due day of month and frequency. paymentLedgerHistoryDB holds
+  // one row per period the biller came due; generatePendingInstances()
+  // keeps exactly one open ('pending') row per active biller, auto-
+  // advancing to the next period (by frequency) once the current one is
+  // marked Paid. Status (Upcoming/Due Soon/Overdue/Paid) is always
+  // computed live from today's date, never stored.
+  // ====================================================================
+  const FREQ_MONTHS = { monthly:1, quarterly:3, annual:12 };
+  function addMonthsToPeriod(period, n) {
+    const [y,m] = period.split('-').map(Number);
+    const d = new Date(y, m-1+n, 1);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+  }
+  function dueDateForPeriod(period, dueDay) {
+    const [y,m] = period.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    const day = Math.min(parseInt(dueDay)||1, lastDay);
+    return `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+  }
+  // Runs once per loadAll() -- for every active biller with no open
+  // pending instance, generate the next one due (based on its last
+  // instance's period + frequency, or the current period if it has none
+  // yet) as long as that period has already started.
+  async function generatePendingInstances() {
+    const todayPeriod = new Date().toISOString().substring(0,7);
+    const newRows = [];
+    for (const b of allBillers.filter(x=>x.status==='active')) {
+      const billerHistory = allPaymentHistory.filter(h=>h.biller_id===b.id);
+      if (billerHistory.some(h=>h.status==='pending')) continue;
+      const interval = FREQ_MONTHS[b.frequency] || 1;
+      let nextPeriod;
+      if (!billerHistory.length) {
+        nextPeriod = todayPeriod;
+      } else {
+        const lastPeriod = billerHistory.map(h=>h.period).sort().slice(-1)[0];
+        nextPeriod = addMonthsToPeriod(lastPeriod, interval);
+      }
+      if (nextPeriod <= todayPeriod) {
+        newRows.push({ biller_id:b.id, period:nextPeriod, due_date:dueDateForPeriod(nextPeriod,b.due_day), amount:b.amount, status:'pending', paid_date:'', linked_entry_id:'', created_at:todayStr() });
+      }
+    }
+    if (!newRows.length) return;
+    const all = await DB.read('paymentLedgerHistoryDB', true);
+    for (const row of newRows) { row.id = DB.nextId(all,'id','PLH'); all.push(row); }
+    await DB.write('paymentLedgerHistoryDB', all, 'Generate pending payment instances');
+    allPaymentHistory = all;
+  }
+  // The instance to show for a biller: its open pending one if any,
+  // otherwise its most recently-generated one (so a just-paid bill keeps
+  // showing as Paid until the next period comes due and generates a new
+  // pending row).
+  function getCurrentInstance(billerId) {
+    const rows = allPaymentHistory.filter(h=>h.biller_id===billerId);
+    if (!rows.length) return null;
+    const pending = rows.find(h=>h.status==='pending');
+    if (pending) return pending;
+    return rows.slice().sort((a,b)=>a.period.localeCompare(b.period)).slice(-1)[0];
+  }
+  function computeBillStatus(inst) {
+    if (!inst) return 'none';
+    if (inst.status==='paid') return 'paid';
+    const today = todayStr();
+    if (inst.due_date < today) return 'overdue';
+    const diffDays = (new Date(inst.due_date) - new Date(today)) / 86400000;
+    if (diffDays <= 5) return 'due_soon';
+    return 'upcoming';
+  }
+  const BILL_STATUS_LABELS = { upcoming:'Upcoming', due_soon:'Due Soon', overdue:'Overdue', paid:'Paid' };
+  const BILL_STATUS_COLORS = { upcoming:'badge-gray', due_soon:'badge-warning', overdue:'badge-danger', paid:'badge-success' };
+  function countDueBills() {
+    return allBillers.filter(b=>b.status==='active').filter(b=>{
+      const st = computeBillStatus(getCurrentInstance(b.id));
+      return st==='due_soon' || st==='overdue';
+    }).length;
+  }
+  function updatePaymentLedgerBadge() {
+    const badge = document.getElementById('tab-payment-ledger-badge');
+    if (!badge) return;
+    const count = countDueBills();
+    if (count > 0) { badge.textContent = count; badge.style.display = ''; }
+    else { badge.style.display = 'none'; }
+  }
+  function renderPaymentLedgerAlert() {
+    const el = document.getElementById('payment-ledger-alert');
+    if (!el) return;
+    const due = allBillers.filter(b=>b.status==='active').map(b=>({b, inst:getCurrentInstance(b.id)}))
+      .filter(x=>x.inst && ['due_soon','overdue'].includes(computeBillStatus(x.inst)));
+    if (!due.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="card" style="margin-bottom:20px;border-left:4px solid var(--warning)">
+      <div class="card-title" style="margin-bottom:10px;color:var(--warning)">⏰ Upcoming Bills</div>
+      ${due.map(({b,inst})=>{
+        const st = computeBillStatus(inst);
+        return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
+          <span>${b.name} <span style="color:var(--text3)">(due ${UI.dateStr(inst.due_date)})</span></span>
+          <strong style="color:${st==='overdue'?'var(--danger)':'var(--warning)'}">${UI.peso(inst.amount)} ${st==='overdue'?'OVERDUE':'DUE SOON'}</strong>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+  function renderPaymentLedger() {
+    const q = (document.getElementById('pl-search')?.value||'').toLowerCase();
+    const statusFilter = document.getElementById('pl-filter-status')?.value||'';
+    let rows = allBillers.slice();
+    if (statusFilter === 'inactive') rows = rows.filter(b=>b.status==='inactive');
+    else rows = rows.filter(b=>b.status==='active');
+    if (q) rows = rows.filter(b=>b.name.toLowerCase().includes(q)||b.category.toLowerCase().includes(q)||(b.vendor||'').toLowerCase().includes(q));
+    rows = rows.map(b=>({ b, inst:getCurrentInstance(b.id) }));
+    if (statusFilter && statusFilter!=='inactive') rows = rows.filter(r=>computeBillStatus(r.inst)===statusFilter);
+    rows.sort((a,b)=>(a.inst?.due_date||'').localeCompare(b.inst?.due_date||''));
+    document.getElementById('pl-tbody').innerHTML = rows.map(({b,inst})=>{
+      const st = computeBillStatus(inst);
+      const badge = st==='none' ? '<span class="badge badge-gray">—</span>' : `<span class="badge ${BILL_STATUS_COLORS[st]}">${BILL_STATUS_LABELS[st]}</span>`;
+      return `<tr>
+        <td class="sticky-col">${b.name}</td>
+        <td>${b.category}</td>
+        <td>${b.vendor||'—'}</td>
+        <td>${inst?UI.dateStr(inst.due_date):'—'}</td>
+        <td><strong>${UI.peso(inst?inst.amount:b.amount)}</strong></td>
+        <td>${badge}</td>
+        <td class="no-print">
+          ${st!=='paid'&&b.status==='active'?`<button class="btn btn-success btn-sm" onclick="openMarkPaid('${b.id}')" data-perm="create">💰 Mark Paid</button>`:''}
+          <button class="btn btn-ghost btn-sm" onclick="editBiller('${b.id}')" data-perm="edit">✏️</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleBillerActive('${b.id}')" data-perm="delete">${b.status==='active'?'🗄 Archive':'♻️ Reactivate'}</button>
+        </td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="7" style="text-align:center;color:var(--text3)">No billers yet</td></tr>';
+    Auth.applyUIPermissions(user,'budget');
+  }
+  function populateBillerCategoryList() {
+    const fromEntries = allEntries.filter(e=>e.type==='expense').map(e=>e.category);
+    const fromCategoriesDB = allCategories.filter(c=>c.type==='expense').map(c=>c.name);
+    const opts = [...new Set([...fromEntries, ...fromCategoriesDB].filter(Boolean))].sort();
+    document.getElementById('bl-category-list').innerHTML = opts.map(c=>`<option value="${c}">`).join('');
+  }
+  function openAddBiller() {
+    editBillerId = null;
+    populateBillerCategoryList();
+    populateSourceSelect('bl-source', '— Optional —');
+    document.getElementById('bl-name').value='';
+    document.getElementById('bl-category').value='';
+    document.getElementById('bl-vendor').value='';
+    document.getElementById('bl-due-day').value='';
+    document.getElementById('bl-frequency').value='monthly';
+    document.getElementById('bl-amount').value='';
+    document.getElementById('bl-source').value='';
+    document.getElementById('biller-modal-title').textContent='+ Add Biller';
+    UI.openModal('biller-modal');
+  }
+  function editBiller(id) {
+    const b = allBillers.find(x=>x.id===id); if (!b) return;
+    editBillerId = id;
+    populateBillerCategoryList();
+    populateSourceSelect('bl-source', '— Optional —');
+    document.getElementById('bl-name').value=b.name;
+    document.getElementById('bl-category').value=b.category;
+    document.getElementById('bl-vendor').value=b.vendor||'';
+    document.getElementById('bl-due-day').value=b.due_day;
+    document.getElementById('bl-frequency').value=b.frequency||'monthly';
+    document.getElementById('bl-amount').value=b.amount;
+    document.getElementById('bl-source').value=b.cash_source_id||'';
+    document.getElementById('biller-modal-title').textContent='✏️ Edit Biller';
+    UI.openModal('biller-modal');
+  }
+  async function saveBiller() {
+    const name=document.getElementById('bl-name').value.trim();
+    const category=document.getElementById('bl-category').value.trim();
+    const dueDay=document.getElementById('bl-due-day').value;
+    const amount=document.getElementById('bl-amount').value;
+    if (!name||!category||!dueDay||!amount) { UI.toast('Fill in the required fields','warning'); return; }
+    UI.loading(true,'Saving...');
+    try{
+      const data = {
+        name, category,
+        vendor: document.getElementById('bl-vendor').value.trim(),
+        due_day: dueDay,
+        amount,
+        frequency: document.getElementById('bl-frequency').value,
+        cash_source_id: document.getElementById('bl-source').value
+      };
+      if (editBillerId) {
+        await DB.update('paymentLedgerDB', r=>r.id===editBillerId, data);
+        UI.toast('Updated ✅','success');
+      } else {
+        const all = await DB.read('paymentLedgerDB', true);
+        await DB.insert('paymentLedgerDB', { id:DB.nextId(all,'id','BILL'), ...data, status:'active', created_at:todayStr() });
+        UI.toast('Added ✅','success');
+      }
+      UI.closeModal('biller-modal');
+      await loadAll();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  }
+  function toggleBillerActive(id) {
+    const b = allBillers.find(x=>x.id===id); if (!b) return;
+    const makeActive = b.status!=='active';
+    UI.confirm(makeActive?'Reactivate this biller?':'Archive this biller? It stops generating new due dates, but its history stays on record.', async()=>{
+      UI.loading(true);
+      try{
+        await DB.update('paymentLedgerDB', r=>r.id===id, {status: makeActive?'active':'inactive'});
+        UI.toast(makeActive?'Reactivated':'Archived','success');
+        await loadAll();
+      }catch(e){UI.toast('Error: '+e.message,'error');}
+      UI.loading(false);
+    });
+  }
+
+  function openMarkPaid(billerId) {
+    const b = allBillers.find(x=>x.id===billerId); if (!b) return;
+    const inst = getCurrentInstance(billerId); if (!inst) return;
+    markPaidHistoryId = inst.id;
+    document.getElementById('mp-summary').textContent = `${b.name} — ${b.category} (due ${UI.dateStr(inst.due_date)})`;
+    document.getElementById('mp-amount').value = inst.amount;
+    populateSourceSelect('mp-source', '— Select Source —');
+    if (b.cash_source_id) document.getElementById('mp-source').value = b.cash_source_id;
+    document.getElementById('mp-date').value = todayStr();
+    UI.openModal('mark-paid-modal');
+  }
+  async function confirmMarkPaid() {
+    const amount = document.getElementById('mp-amount').value;
+    const sourceId = document.getElementById('mp-source').value;
+    const date = document.getElementById('mp-date').value;
+    if (!amount||!sourceId||!date) { UI.toast('Fill in the required fields','warning'); return; }
+    const historyId = markPaidHistoryId;
+    const inst = allPaymentHistory.find(h=>h.id===historyId); if (!inst) return;
+    const biller = allBillers.find(b=>b.id===inst.biller_id); if (!biller) return;
+    UI.loading(true,'Saving...');
+    try{
+      const all = await DB.read('budgetDB', true);
+      const entryId = DB.nextId(all,'id','BUD');
+      await DB.insert('budgetDB', { id:entryId, date, type:'expense', category:biller.category, description:biller.name, amount, reference:biller.name, recorded_by:user.username, status:'approved', vendor:biller.vendor, location:'', tin:'', mode_of_payment:'', tax_type:'na', base_price:amount });
+      const amt = parseFloat(amount);
+      await adjustCashSourceBalance(sourceId, -amt);
+      await logCashTransaction({ source_id:sourceId, type:'expense', amount:amt, related_entry_id:entryId, reference:biller.name, description:biller.name, date });
+      await DB.update('paymentLedgerHistoryDB', r=>r.id===historyId, { status:'paid', amount, paid_date:date, linked_entry_id:entryId });
+      await DB.update('paymentLedgerDB', r=>r.id===biller.id, { amount, cash_source_id:sourceId });
+      UI.toast('Marked as paid ✅','success');
+      UI.closeModal('mark-paid-modal');
+      await loadAll();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
   }
 
   // Set default month to current
