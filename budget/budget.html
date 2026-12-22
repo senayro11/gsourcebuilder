@@ -854,11 +854,25 @@
     const expenses = approved.filter(e=>e.type==='expense').reduce((s,e)=>s+parseFloat(e.amount||0),0);
     const debts    = allEntries.filter(e=>e.type==='debt'&&e.status==='pending').reduce((s,e)=>s+parseFloat(e.amount||0),0);
     const net      = income - expenses;
+    const upcomingBills = totalUpcomingBills();
     document.getElementById('budget-stats').innerHTML = `
       <div class="stat-card green"><div class="stat-label">Total Income</div><div class="stat-value" style="font-size:20px">${UI.peso(income)}</div></div>
       <div class="stat-card red"><div class="stat-label">Total Expenses</div><div class="stat-value" style="font-size:20px">${UI.peso(expenses)}</div></div>
       <div class="stat-card ${net>=0?'green':'red'}"><div class="stat-label">Net Balance</div><div class="stat-value" style="font-size:20px">${UI.peso(net)}</div></div>
-      <div class="stat-card yellow"><div class="stat-label">Pending Debts</div><div class="stat-value" style="font-size:20px">${UI.peso(debts)}</div></div>`;
+      <div class="stat-card yellow"><div class="stat-label">Pending Debts</div><div class="stat-value" style="font-size:20px">${UI.peso(debts)}</div></div>
+      <div class="stat-card blue"><div class="stat-label">Upcoming Bills</div><div class="stat-value" style="font-size:20px">${UI.peso(upcomingBills)}</div></div>`;
+  }
+  // Always-visible Overview total (unlike renderPaymentLedgerAlert(),
+  // which only shows when something's actually Due Soon/Overdue) -- the
+  // remaining unpaid balance across every active biller's current
+  // instance, so Payment Ledger has a permanent footprint on Overview
+  // even when nothing needs attention yet.
+  function totalUpcomingBills() {
+    return allBillers.filter(b=>b.status==='active').reduce((sum,b)=>{
+      const inst = getCurrentInstance(b.id);
+      if (!inst || inst.status==='paid') return sum;
+      return sum + remainingBalance(inst);
+    }, 0);
   }
 
   function loadOverview() {
