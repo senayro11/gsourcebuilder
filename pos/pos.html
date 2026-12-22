@@ -158,7 +158,7 @@
       <div class="card">
         <div class="table-wrap">
           <table>
-            <thead><tr><th>TXN ID</th><th>Date</th><th>Cashier</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>TXN ID</th><th>Date</th><th>Cashier</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="txn-tbody"><tr><td colspan="8" style="text-align:center;color:var(--text3)">Loading...</td></tr></tbody>
           </table>
         </div>
@@ -287,6 +287,26 @@
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="UI.closeModal('receipt-modal')">Close</button>
       <button class="btn btn-primary" onclick="window.print()">🖨 Print</button>
+    </div>
+  </div>
+</div>
+
+<!-- Void Transaction Modal -- marks the sale voided instead of deleting
+     it (stays on record, excluded from revenue reports since those
+     already filter status==='completed') and restocks the sold items. -->
+<div class="modal-backdrop" id="void-txn-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🚫 Void Transaction</span>
+      <button class="modal-close" onclick="UI.closeModal('void-txn-modal')">✕</button>
+    </div>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px">
+      This marks the sale as voided instead of deleting it, excludes it from reports, and restocks the sold items.
+    </p>
+    <div class="form-group"><label>Void Reason *</label><input type="text" id="void-txn-reason" placeholder="e.g. Wrong order, customer refund..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="UI.closeModal('void-txn-modal')">Cancel</button>
+      <button class="btn btn-warning" onclick="confirmVoidTxn()">Void Transaction</button>
     </div>
   </div>
 </div>
@@ -552,14 +572,71 @@ function renderTxnTable(rows,page){
   const paged=UI.paginate(rows,page);
   document.getElementById('txn-tbody').innerHTML=paged.rows.map(t=>{
     const items=JSON.parse(t.items_json||'[]');
-    return `<tr><td class="mono">${t.id}</td><td style="font-size:11px">${t.date}</td><td>${t.cashier}</td><td>${items.length} item(s)</td><td><strong>${UI.peso(t.total)}</strong></td><td>${t.payment_method}</td><td>${UI.statusBadge(t.status)}</td><td><button class="btn btn-ghost btn-sm" onclick="viewTxnReceipt('${t.id}')">🧾</button></td></tr>`;
+    const voided=t.status==='voided';
+    return `<tr><td class="mono">${t.id}</td><td style="font-size:11px">${t.date}</td><td>${t.cashier}</td><td>${items.length} item(s)</td><td><strong${voided?' style="text-decoration:line-through;opacity:.6"':''}>${UI.peso(t.total)}</strong></td><td>${t.payment_method}</td><td>${UI.statusBadge(t.status)}</td><td style="display:flex;gap:4px">
+      <button class="btn btn-ghost btn-sm" onclick="viewTxnReceipt('${t.id}')">🧾</button>
+      ${!voided?`<button class="btn btn-warning btn-sm" onclick="openVoidTxn('${t.id}')" data-perm="void">🚫 Void</button>`:''}
+      <button class="btn btn-danger btn-sm" onclick="deleteTxn('${t.id}')" data-perm="entry-hard-delete">🗑</button>
+    </td></tr>`;
   }).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3)">No transactions</td></tr>';
   UI.renderPagination('txn-pagination',paged,p=>renderTxnTable(rows,p));
+  Auth.applyUIPermissions(user,'pos');
 }
 function viewTxnReceipt(id){
   const t=allTxns.find(x=>x.id===id);if(!t)return;
   const items=JSON.parse(t.items_json||'[]');
   showReceipt({...t,items,subtotal:t.subtotal,discount:t.discount,total:t.total,method:t.payment_method,tendered:t.amount_tendered});
+}
+// Voiding/deleting a sale must give back the stock checkout() deducted --
+// otherwise a cancelled sale would permanently shrink inventory.
+async function restockItems(items){
+  const prods=await DB.withPath('db',()=>DB.read('productsDB',true));
+  for(const item of items){
+    const p=prods.find(x=>x.id===item.id);
+    if(p) await DB.withPath('db',()=>DB.update('productsDB',r=>r.id===item.id,{stock:String(parseInt(p.stock)+item.qty)}));
+  }
+}
+let voidTxnId=null;
+function openVoidTxn(id){
+  voidTxnId=id;
+  document.getElementById('void-txn-reason').value='';
+  UI.openModal('void-txn-modal');
+}
+async function confirmVoidTxn(){
+  const reason=document.getElementById('void-txn-reason').value.trim();
+  if(!reason){UI.toast('Void reason is required','error');return;}
+  const id=voidTxnId;
+  UI.loading(true);
+  try{
+    const txns=await DB.read('transactionsDB',true);
+    const t=txns.find(x=>x.id===id);
+    if(!t) throw new Error('Transaction not found');
+    const items=JSON.parse(t.items_json||'[]');
+    await restockItems(items);
+    await DB.update('transactionsDB',r=>r.id===id,{status:'voided',void_reason:reason});
+    UI.toast('Transaction voided','success');
+    UI.closeModal('void-txn-modal');
+    await loadTransactions(); await loadProducts();
+  }catch(e){UI.toast('Error: '+e.message,'error');}
+  UI.loading(false);
+}
+function deleteTxn(id){
+  UI.confirm('Permanently delete this transaction? This cannot be undone.',async()=>{
+    UI.loading(true);
+    try{
+      const txns=await DB.read('transactionsDB',true);
+      const t=txns.find(x=>x.id===id);
+      if(!t) throw new Error('Transaction not found');
+      if(t.status!=='voided'){
+        const items=JSON.parse(t.items_json||'[]');
+        await restockItems(items);
+      }
+      await DB.remove('transactionsDB',r=>r.id===id);
+      UI.toast('Deleted','success');
+      await loadTransactions(); await loadProducts();
+    }catch(e){UI.toast('Error: '+e.message,'error');}
+    UI.loading(false);
+  });
 }
 
 // ============ PRODUCT MANAGEMENT ============
