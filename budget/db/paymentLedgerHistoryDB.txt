@@ -1,3 +1,4 @@
 id|biller_id|period|due_date|amount_due|status|paid_date|linked_entry_id|created_at|amount_paid
 PLH001|BILL001|2026-12|2026-12-28|200|paid|2026-12-22|BUD006|2026-12-22|
 PLH002|BILL002|2026-12|2026-12-30|2580.00|paid|2026-12-24|BUD008|2026-12-24|2580.00
+PLH003|BILL002|2027-01|2027-01-30|2580.00|pending|||2026-12-24|0
