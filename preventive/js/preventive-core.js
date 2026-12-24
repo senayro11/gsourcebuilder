@@ -559,6 +559,16 @@ const UI = (() => {
 
     let html = '';
 
+    const otherSystems = systems.filter(s => s !== currentSystem);
+    const showDashboard = isSuperAdmin || systems.length > 1;
+    // User Management/Access Requests sit at the end of this same group
+    // (not their own separate "System" group below) so they read as the
+    // last two items of the system's own nav list, not a different section.
+    const showUserMgmt = currentSystem && Auth.hasPermission(user, currentSystem, 'manage_users');
+    const userMgmtItems = showUserMgmt ? `
+        <div class="nav-item" onclick="openUserMgmt&&openUserMgmt()"><span class="nav-icon">👥</span>User Management</div>
+        <div class="nav-item" onclick="openAccessRequests&&openAccessRequests()"><span class="nav-icon">🔑</span>Access Requests <span id="ar-badge" class="badge badge-danger" style="display:none;margin-left:4px"></span></div>` : '';
+
     if (tabs && tabs.length) {
       const sys = SYSTEMS[currentSystem];
       // A tab with a `children` array renders as an expand/collapse
@@ -578,18 +588,7 @@ const UI = (() => {
             </div>`;
           }
           return `<div class="nav-item${i === 0 ? ' active' : ''}" data-tab="${t.id}"${t.perm ? ` data-perm="${t.perm}"` : ''} onclick="switchTab('${t.id}',this)"><span class="nav-icon">${t.icon}</span>${t.label}</div>`;
-        }).join('')}
-      </div>`;
-    }
-
-    const otherSystems = systems.filter(s => s !== currentSystem);
-    const showDashboard = isSuperAdmin || systems.length > 1;
-
-    if (currentSystem && Auth.hasPermission(user, currentSystem, 'manage_users')) {
-      html += `<div class="nav-group">
-        <div class="nav-group-label">System</div>
-        <div class="nav-item" onclick="openUserMgmt&&openUserMgmt()"><span class="nav-icon">👥</span>User Management</div>
-        <div class="nav-item" onclick="openAccessRequests&&openAccessRequests()"><span class="nav-icon">🔑</span>Access Requests <span id="ar-badge" class="badge badge-danger" style="display:none;margin-left:4px"></span></div>
+        }).join('')}${userMgmtItems}
       </div>`;
     }
 
