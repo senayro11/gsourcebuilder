@@ -592,8 +592,13 @@ const UI = (() => {
       </div>`;
     }
 
+    // Other Systems + Settings share one "System" group (not two separate
+    // unlabeled ones) -- Settings (company-wide logo/mission/vision,
+    // superadmin only) is reachable from every page's sidenav here, not
+    // only from SuperAdmin Panel's own page.
     if (showDashboard || otherSystems.length || isSuperAdmin) {
       html += `<div class="nav-group">
+        <div class="nav-group-label">System</div>
         <div class="nav-item nav-item-parent" data-group="switch-system" onclick="toggleNavGroup('switch-system')">
           <span class="nav-icon">🔀</span>Other Systems<span class="nav-caret">▸</span>
         </div>
@@ -605,15 +610,7 @@ const UI = (() => {
           }).join('')}
           ${isSuperAdmin ? `<a href="../superadmin.html" class="nav-item"><span class="nav-icon">⚙️</span>SuperAdmin Panel</a>` : ''}
         </div>
-      </div>`;
-    }
-
-    // Company-wide Settings (logo/mission/vision) -- superadmin only,
-    // reachable from every page's sidenav, not just SuperAdmin Panel's
-    // own page.
-    if (isSuperAdmin) {
-      html += `<div class="nav-group">
-        <a href="../superadmin.html#settings" class="nav-item"><span class="nav-icon">⚙️</span>Settings</a>
+        ${isSuperAdmin ? `<a href="../superadmin.html#settings" class="nav-item"><span class="nav-icon">⚙️</span>Settings</a>` : ''}
       </div>`;
     }
 
