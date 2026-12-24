@@ -1,3 +1,4 @@
 id|source_id|type|amount|related_source_id|related_entry_id|reference|description|date|recorded_by|created_at|voided|void_reason|voided_by|voided_at
 CTX001|CSRC008|expense|300||BUD006|Meralco - Electric bill|Meralco - Electric bill|2026-12-22|superadmin|2026-12-22||||
 CTX002|CSRC004|expense|300||BUD007|Meralco - electric bill|Meralco - electric bill|2026-12-24|superadmin|2026-12-24||||
+CTX003|CSRC004|expense|2280||BUD008|Meralco - electric bill|Meralco - electric bill|2026-12-24|superadmin|2026-12-24||||
