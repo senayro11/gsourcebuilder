@@ -116,21 +116,21 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="openTaxSettings()">⚙️ Tax Settings</button>
-          <button class="btn btn-ghost btn-sm" onclick="exportExpensesCsv()">⬇ CSV</button>
-          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
-          <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create">+ Expense</button>
+          <button class="btn btn-ghost btn-sm" onclick="openTaxSettings()" style="height:32px">⚙️ Tax Settings</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportExpensesCsv()" style="height:32px">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()" style="height:32px">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('expense')" data-perm="create" style="height:32px">+ Expense</button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
-            <input type="date" id="exp-filter-from" onchange="filterExpenses()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="exp-filter-from" onchange="filterExpenses()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
-            <input type="date" id="exp-filter-to" onchange="filterExpenses()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="exp-filter-to" onchange="filterExpenses()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
         <div style="display:flex;gap:8px">
@@ -176,20 +176,20 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📈 Income</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="exportIncomeCsv()">⬇ CSV</button>
-          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
-          <button class="btn btn-primary btn-sm" onclick="openAddEntry('income')" data-perm="create">+ Income</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportIncomeCsv()" style="height:32px">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()" style="height:32px">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('income')" data-perm="create" style="height:32px">+ Income</button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
-            <input type="date" id="inc-filter-from" onchange="filterIncome()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="inc-filter-from" onchange="filterIncome()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
-            <input type="date" id="inc-filter-to" onchange="filterIncome()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="inc-filter-to" onchange="filterIncome()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
         <div style="display:flex;gap:8px">
@@ -235,20 +235,20 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📝 Debts/Payables</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="exportDebtsCsv()">⬇ CSV</button>
-          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
-          <button class="btn btn-primary btn-sm" onclick="openAddEntry('debt')" data-perm="create">+ Debt/Payable</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportDebtsCsv()" style="height:32px">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()" style="height:32px">🖨 Print</button>
+          <button class="btn btn-primary btn-sm" onclick="openAddEntry('debt')" data-perm="create" style="height:32px">+ Debt/Payable</button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
-            <input type="date" id="debt-filter-from" onchange="filterDebts()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="debt-filter-from" onchange="filterDebts()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
-            <input type="date" id="debt-filter-to" onchange="filterDebts()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="debt-filter-to" onchange="filterDebts()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
         <div style="display:flex;gap:8px">
@@ -342,19 +342,19 @@
       <div class="page-header-row no-print" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">🧾 Transaction History</h1></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" onclick="exportCashTransactionsCsv()">⬇ CSV</button>
-          <button class="btn btn-ghost btn-sm" onclick="window.print()">🖨 Print</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportCashTransactionsCsv()" style="height:32px">⬇ CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="window.print()" style="height:32px">🖨 Print</button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date From</label>
-            <input type="date" id="cash-tx-filter-from" onchange="filterCashTransactions()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="cash-tx-filter-from" onchange="filterCashTransactions()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
           <div style="flex:1;min-width:0">
             <label style="display:block;font-size:11px;color:var(--text2);margin-bottom:4px">Date To</label>
-            <input type="date" id="cash-tx-filter-to" onchange="filterCashTransactions()" style="width:100%;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
+            <input type="date" id="cash-tx-filter-to" onchange="filterCashTransactions()" style="width:100%;height:32px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
         <div style="display:flex;gap:8px">
