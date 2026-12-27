@@ -386,6 +386,14 @@ tr:hover td { background: rgba(255,255,255,0.02); }
 .btn-ghost:hover { background: var(--surface2); color: var(--text); }
 .btn-sm { padding: 5px 10px; font-size: 12px; }
 .btn-icon { padding: 7px; }
+/* Header-row action buttons (CSV/Print/+New-style) -- fixed height so a
+   row of these never looks taller than an adjacent Date From/To row
+   (whose own height is set to match, see "input, select, textarea"
+   below). The .btn-lbl text collapses to icon-only on narrow screens
+   (see the phone-width media query) so a row of several doesn't
+   overflow/wrap on mobile; .btn-ic/.btn-lbl need no styling of their
+   own otherwise, they just mark what to hide. */
+.btn-toolbar { height: 32px; }
 
 /* ---- Forms ---- */
 .form-group { margin-bottom: 16px; }
@@ -560,6 +568,10 @@ input::placeholder { color: var(--text3); }
      there's room for both pairs side by side in the row's normal flow,
      so only force the stack under this phone-width breakpoint. */
   .filter-row-group { flex-direction: column; align-items: stretch; }
+  /* A row of several .btn-toolbar buttons (CSV/Print/+New...) is too
+     wide to fit labeled on a phone -- collapse to icon-only so the row
+     stays on one line instead of wrapping or overflowing. */
+  .btn-toolbar .btn-lbl { display: none; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
