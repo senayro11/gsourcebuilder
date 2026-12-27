@@ -387,13 +387,15 @@ tr:hover td { background: rgba(255,255,255,0.02); }
 .btn-sm { padding: 5px 10px; font-size: 12px; }
 .btn-icon { padding: 7px; }
 /* Header-row action buttons (CSV/Print/+New-style) -- fixed height so a
-   row of these never looks taller than an adjacent Date From/To row
-   (whose own height is set to match, see "input, select, textarea"
-   below). The .btn-lbl text collapses to icon-only on narrow screens
-   (see the phone-width media query) so a row of several doesn't
-   overflow/wrap on mobile; .btn-ic/.btn-lbl need no styling of their
-   own otherwise, they just mark what to hide. */
-.btn-toolbar { height: 32px; }
+   row of these matches the Date From/To inputs and the Status/Search
+   row beneath it (39px is what .search-bar/select/date inputs already
+   render at via their own padding+line-height -- matched here instead
+   of shrinking those down to the button's natural, shorter height).
+   The .btn-lbl text collapses to icon-only on narrow screens (see the
+   phone-width media query) so a row of several doesn't overflow/wrap
+   on mobile; .btn-ic/.btn-lbl need no styling of their own otherwise,
+   they just mark what to hide. */
+.btn-toolbar { height: 39px; }
 
 /* ---- Forms ---- */
 .form-group { margin-bottom: 16px; }
