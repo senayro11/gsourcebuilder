@@ -587,6 +587,14 @@ input::placeholder { color: var(--text3); }
      whether there'd technically be room to fit both on one line. */
   .btn-group-wrap { flex-basis: 100%; order: 2; }
   .btn-toolbar-primary { order: 1; }
+  /* page-header-row's align-items:center (above) centers the title
+     against the action area's FULL height -- fine when that area is a
+     single line, but once .btn-group-wrap wraps to a second line below
+     the primary button, the area is twice as tall and centering against
+     all of it visibly pushes the title down past where the button
+     actually sits. Top-align instead so the title lines up with the
+     button on line 1, not the vertical middle of both lines. */
+  .page-header-row { align-items: flex-start; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
