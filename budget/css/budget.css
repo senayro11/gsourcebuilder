@@ -396,6 +396,12 @@ tr:hover td { background: rgba(255,255,255,0.02); }
    on mobile; .btn-ic/.btn-lbl need no styling of their own otherwise,
    they just mark what to hide. */
 .btn-toolbar { height: 39px; }
+/* The main "+New"-style action (e.g. +Expense) keeps its label even on
+   a narrow phone -- see the ":not(.btn-toolbar-primary)" exemption in
+   the phone-width media query -- since it's the primary action and
+   reads poorly as a bare "+". The icon-only collapse still applies to
+   its secondary siblings (CSV/Print/Tax Settings, wrapped together in
+   .btn-group-wrap so they drop to their own row under it on mobile). */
 
 /* ---- Forms ---- */
 .form-group { margin-bottom: 16px; }
@@ -571,9 +577,16 @@ input::placeholder { color: var(--text3); }
      so only force the stack under this phone-width breakpoint. */
   .filter-row-group { flex-direction: column; align-items: stretch; }
   /* A row of several .btn-toolbar buttons (CSV/Print/+New...) is too
-     wide to fit labeled on a phone -- collapse to icon-only so the row
-     stays on one line instead of wrapping or overflowing. */
-  .btn-toolbar .btn-lbl { display: none; }
+     wide to fit labeled on a phone -- collapse the secondary ones
+     (Tax Settings/CSV/Print) to icon-only, but keep the primary +New
+     action's label since a bare "+" reads poorly on its own. */
+  .btn-toolbar:not(.btn-toolbar-primary) .btn-lbl { display: none; }
+  /* .btn-group-wrap holds those secondary icon-only buttons; forcing it
+     to its own full-width row (flex-basis:100%) puts it below the
+     primary action instead of squeezed beside it, regardless of
+     whether there'd technically be room to fit both on one line. */
+  .btn-group-wrap { flex-basis: 100%; order: 2; }
+  .btn-toolbar-primary { order: 1; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
