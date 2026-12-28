@@ -115,14 +115,7 @@
     <div class="tab-pane" id="tab-expenses">
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
-        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-          <div class="btn-group-wrap" style="display:flex;gap:8px;justify-content:flex-end">
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="openTaxSettings()"><span class="btn-ic">⚙️</span><span class="btn-lbl"> Tax Settings</span></button>
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportExpensesCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          </div>
-          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('expense')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Expense</span></button>
-        </div>
+        <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('expense')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Expense</span></button>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
@@ -135,7 +128,7 @@
             <input type="date" id="exp-filter-to" onchange="filterExpenses()" style="width:100%;height:39px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="exp-filter-status" onchange="filterExpenses()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
@@ -148,6 +141,9 @@
             <span>🔍</span>
             <input type="text" id="exp-search" placeholder="Search..." oninput="filterExpenses()">
           </div>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="openTaxSettings()"><span class="btn-ic">⚙️</span><span class="btn-lbl"> Tax Settings</span></button>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportExpensesCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
         </div>
       </div>
       <div class="card">
@@ -177,13 +173,7 @@
     <div class="tab-pane" id="tab-income">
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📈 Income</h1></div>
-        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-          <div class="btn-group-wrap" style="display:flex;gap:8px;justify-content:flex-end">
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportIncomeCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          </div>
-          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('income')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Income</span></button>
-        </div>
+        <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('income')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Income</span></button>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
@@ -196,7 +186,7 @@
             <input type="date" id="inc-filter-to" onchange="filterIncome()" style="width:100%;height:39px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="inc-filter-status" onchange="filterIncome()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
@@ -209,6 +199,8 @@
             <span>🔍</span>
             <input type="text" id="inc-search" placeholder="Search..." oninput="filterIncome()">
           </div>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportIncomeCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
         </div>
       </div>
       <div class="card">
@@ -238,13 +230,7 @@
     <div class="tab-pane" id="tab-debts">
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📝 Debts/Payables</h1></div>
-        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-          <div class="btn-group-wrap" style="display:flex;gap:8px;justify-content:flex-end">
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportDebtsCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          </div>
-          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('debt')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Debt/Payable</span></button>
-        </div>
+        <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('debt')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Debt/Payable</span></button>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
         <div style="display:flex;gap:8px">
@@ -257,7 +243,7 @@
             <input type="date" id="debt-filter-to" onchange="filterDebts()" style="width:100%;height:39px;padding:0 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
           </div>
         </div>
-        <div style="display:flex;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
           <select id="debt-filter-status" onchange="filterDebts()" style="flex:1;min-width:0;padding:8px 12px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text)">
             <option value="">All Status</option>
             <option value="approved">Approved</option>
@@ -270,6 +256,8 @@
             <span>🔍</span>
             <input type="text" id="debt-search" placeholder="Search..." oninput="filterDebts()">
           </div>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportDebtsCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
         </div>
       </div>
       <div class="card">

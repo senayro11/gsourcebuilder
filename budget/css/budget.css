@@ -576,25 +576,12 @@ input::placeholder { color: var(--text3); }
      there's room for both pairs side by side in the row's normal flow,
      so only force the stack under this phone-width breakpoint. */
   .filter-row-group { flex-direction: column; align-items: stretch; }
-  /* A row of several .btn-toolbar buttons (CSV/Print/+New...) is too
-     wide to fit labeled on a phone -- collapse the secondary ones
-     (Tax Settings/CSV/Print) to icon-only, but keep the primary +New
-     action's label since a bare "+" reads poorly on its own. */
+  /* Tax Settings/CSV/Print (now grouped beside Status/Search, not the
+     page title) are too wide to fit labeled on a phone -- collapse to
+     icon-only. The main +New action (.btn-toolbar-primary) is exempt
+     since it's alone in the title row with room to spare, and a bare
+     "+" there reads poorly on its own. */
   .btn-toolbar:not(.btn-toolbar-primary) .btn-lbl { display: none; }
-  /* .btn-group-wrap holds those secondary icon-only buttons; forcing it
-     to its own full-width row (flex-basis:100%) puts it below the
-     primary action instead of squeezed beside it, regardless of
-     whether there'd technically be room to fit both on one line. */
-  .btn-group-wrap { flex-basis: 100%; order: 2; }
-  .btn-toolbar-primary { order: 1; }
-  /* page-header-row's align-items:center (above) centers the title
-     against the action area's FULL height -- fine when that area is a
-     single line, but once .btn-group-wrap wraps to a second line below
-     the primary button, the area is twice as tall and centering against
-     all of it visibly pushes the title down past where the button
-     actually sits. Top-align instead so the title lines up with the
-     button on line 1, not the vertical middle of both lines. */
-  .page-header-row { align-items: flex-start; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
