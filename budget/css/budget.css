@@ -582,6 +582,8 @@ input::placeholder { color: var(--text3); }
      since it's alone in the title row with room to spare, and a bare
      "+" there reads poorly on its own. */
   .btn-toolbar:not(.btn-toolbar-primary) .btn-lbl { display: none; }
+  .toolbar-desktop-only { display: none; }
+  .toolbar-mobile-only { display: inline-flex; }
   /* Just the avatar circle in the navbar on a narrow phone -- the
      name/role text next to it was crowding the "Online" pill and
      Logout button off the visible row. */
