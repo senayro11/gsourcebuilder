@@ -116,10 +116,12 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">💸 Expenses</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="openTaxSettings()"><span class="btn-ic">⚙️</span><span class="btn-lbl"> Tax Settings</span></button>
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportExpensesCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          <button class="btn btn-primary btn-sm btn-toolbar" onclick="openAddEntry('expense')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Expense</span></button>
+          <div class="btn-group-wrap" style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="openTaxSettings()"><span class="btn-ic">⚙️</span><span class="btn-lbl"> Tax Settings</span></button>
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportExpensesCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
+          </div>
+          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('expense')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Expense</span></button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
@@ -176,9 +178,11 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📈 Income</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportIncomeCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          <button class="btn btn-primary btn-sm btn-toolbar" onclick="openAddEntry('income')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Income</span></button>
+          <div class="btn-group-wrap" style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportIncomeCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
+          </div>
+          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('income')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Income</span></button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
@@ -235,9 +239,11 @@
       <div class="page-header-row" style="margin-bottom:12px">
         <div class="page-header"><h1 style="font-size:20px">📝 Debts/Payables</h1></div>
         <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportDebtsCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
-          <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
-          <button class="btn btn-primary btn-sm btn-toolbar" onclick="openAddEntry('debt')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Debt/Payable</span></button>
+          <div class="btn-group-wrap" style="display:flex;gap:8px">
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="exportDebtsCsv()"><span class="btn-ic">⬇</span><span class="btn-lbl"> CSV</span></button>
+            <button class="btn btn-ghost btn-sm btn-toolbar" onclick="window.print()"><span class="btn-ic">🖨</span><span class="btn-lbl"> Print</span></button>
+          </div>
+          <button class="btn btn-primary btn-sm btn-toolbar btn-toolbar-primary" onclick="openAddEntry('debt')" data-perm="create"><span class="btn-ic">+</span><span class="btn-lbl"> Debt/Payable</span></button>
         </div>
       </div>
       <div class="page-header-row filter-row-group no-print" style="margin-bottom:16px">
